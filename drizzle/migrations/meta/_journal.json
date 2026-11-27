@@ -8,6 +8,13 @@
       "when": 1795792294420,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795797123280,
+      "tag": "0001_race_sources_collector",
+      "breakpoints": true
     }
   ]
 }

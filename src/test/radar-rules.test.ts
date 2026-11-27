@@ -39,3 +39,14 @@ describe("Google Calendar link", () => {
     expect(url.searchParams.get("details")).toContain("Band");
   });
 });
+
+describe("broadcast collection window", () => {
+  const now = new Date("2026-11-27T12:00:00Z");
+  it("keeps lives from 3 h ago up to 14 days ahead", async () => {
+    const { inCollectWindow } = await import("@/lib/radar");
+    expect(inCollectWindow("2026-11-27T09:30:00Z", now)).toBe(true);
+    expect(inCollectWindow("2026-11-27T08:30:00Z", now)).toBe(false);
+    expect(inCollectWindow("2026-12-11T11:00:00Z", now)).toBe(true);
+    expect(inCollectWindow("2026-12-12T13:00:00Z", now)).toBe(false);
+  });
+});

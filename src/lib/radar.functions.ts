@@ -22,7 +22,7 @@ export const getPrefs = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 const prefsSchema = z.object({
-  states: z.array(z.enum([NATIONAL, ...STATES])).min(1).max(10),
+  states: z.array(z.enum([NATIONAL, ...STATES])).min(1).max(28),
   categories: z.array(z.enum(CATEGORIES.map((c) => c.id) as [string, ...string[]])).min(1),
   send_time: z.string().regex(/^([01]\d|2[0-3]):00$/),
   daily_limit: z.number().int().min(1).max(20),
@@ -49,4 +49,9 @@ export const getSends = createServerFn({ method: "GET" }).handler(async () => {
 export const sendTestEmail = createServerFn({ method: "POST" }).handler(async () => {
   const { runDigest } = await import("./radar.server");
   return runDigest("test");
+});
+
+export const refreshRaces = createServerFn({ method: "POST" }).handler(async () => {
+  const { collectRaces } = await import("./paddock.server");
+  return collectRaces();
 });

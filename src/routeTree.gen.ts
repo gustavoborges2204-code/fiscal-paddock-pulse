@@ -14,6 +14,7 @@ import { Route as ArquivoRouteImport } from './routes/arquivo'
 import { Route as AutomobilismoRouteImport } from './routes/automobilismo'
 import { Route as PreferenciasRouteImport } from './routes/preferencias'
 import { Route as TributarioRouteImport } from './routes/tributario'
+import { Route as ApiPublicJobsCollectRacesRouteImport } from './routes/api/public/jobs/collect-races'
 import { Route as ApiPublicJobsDailyDigestRouteImport } from './routes/api/public/jobs/daily-digest'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,12 @@ const TributarioRoute = TributarioRouteImport.update({
   path: '/tributario',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsCollectRacesRoute =
+  ApiPublicJobsCollectRacesRouteImport.update({
+    id: '/api/public/jobs/collect-races',
+    path: '/api/public/jobs/collect-races',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsDailyDigestRoute =
   ApiPublicJobsDailyDigestRouteImport.update({
     id: '/api/public/jobs/daily-digest',
@@ -54,6 +61,7 @@ export interface FileRoutesByFullPath {
   '/automobilismo': typeof AutomobilismoRoute
   '/preferencias': typeof PreferenciasRoute
   '/tributario': typeof TributarioRoute
+  '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
   '/api/public/jobs/daily-digest': typeof ApiPublicJobsDailyDigestRoute
 }
 export interface FileRoutesByTo {
@@ -62,6 +70,7 @@ export interface FileRoutesByTo {
   '/automobilismo': typeof AutomobilismoRoute
   '/preferencias': typeof PreferenciasRoute
   '/tributario': typeof TributarioRoute
+  '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
   '/api/public/jobs/daily-digest': typeof ApiPublicJobsDailyDigestRoute
 }
 export interface FileRoutesById {
@@ -71,6 +80,7 @@ export interface FileRoutesById {
   '/automobilismo': typeof AutomobilismoRoute
   '/preferencias': typeof PreferenciasRoute
   '/tributario': typeof TributarioRoute
+  '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
   '/api/public/jobs/daily-digest': typeof ApiPublicJobsDailyDigestRoute
 }
 export interface FileRouteTypes {
@@ -81,6 +91,7 @@ export interface FileRouteTypes {
     | '/automobilismo'
     | '/preferencias'
     | '/tributario'
+    | '/api/public/jobs/collect-races'
     | '/api/public/jobs/daily-digest'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -89,6 +100,7 @@ export interface FileRouteTypes {
     | '/automobilismo'
     | '/preferencias'
     | '/tributario'
+    | '/api/public/jobs/collect-races'
     | '/api/public/jobs/daily-digest'
   id:
     | '__root__'
@@ -97,6 +109,7 @@ export interface FileRouteTypes {
     | '/automobilismo'
     | '/preferencias'
     | '/tributario'
+    | '/api/public/jobs/collect-races'
     | '/api/public/jobs/daily-digest'
   fileRoutesById: FileRoutesById
 }
@@ -106,6 +119,7 @@ export interface RootRouteChildren {
   AutomobilismoRoute: typeof AutomobilismoRoute
   PreferenciasRoute: typeof PreferenciasRoute
   TributarioRoute: typeof TributarioRoute
+  ApiPublicJobsCollectRacesRoute: typeof ApiPublicJobsCollectRacesRoute
   ApiPublicJobsDailyDigestRoute: typeof ApiPublicJobsDailyDigestRoute
 }
 
@@ -146,6 +160,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TributarioRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/collect-races': {
+      id: '/api/public/jobs/collect-races'
+      path: '/api/public/jobs/collect-races'
+      fullPath: '/api/public/jobs/collect-races'
+      preLoaderRoute: typeof ApiPublicJobsCollectRacesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/daily-digest': {
       id: '/api/public/jobs/daily-digest'
       path: '/api/public/jobs/daily-digest'
@@ -162,6 +183,7 @@ const rootRouteChildren: RootRouteChildren = {
   AutomobilismoRoute: AutomobilismoRoute,
   PreferenciasRoute: PreferenciasRoute,
   TributarioRoute: TributarioRoute,
+  ApiPublicJobsCollectRacesRoute: ApiPublicJobsCollectRacesRoute,
   ApiPublicJobsDailyDigestRoute: ApiPublicJobsDailyDigestRoute,
 }
 export const routeTree = rootRouteImport

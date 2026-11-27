@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { refreshRaces } from "@/lib/radar.functions";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { Badge, CalendarIcon, Chip, EmptyState, SectionTitle, Shell } from "@/components/radar/Shell";
@@ -53,6 +55,9 @@ function Paddock() {
   const { tipo } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: races } = useSuspenseQuery(racesQuery);
+  const qc = useQueryClient();
+  const refresh = useServerFn(refreshRaces);
+  const sync = useMutation({ mutationFn: () => refresh(), onSuccess: () => qc.invalidateQueries({ queryKey: racesQuery.queryKey }) });
   const list = races.filter((r) => tipo === "todas" || r.modality === tipo);
   const [next, ...rest] = list;
 
@@ -77,6 +82,16 @@ function Paddock() {
       </div>
 
       <div className="px-5 md:px-14 pt-6 max-w-[1200px] space-y-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[12px] text-muted-foreground">
+          <p className="min-w-0">
+            {sync.data
+              ? `${sync.data.saved} transmissões atualizadas (YouTube: ${sync.data.youtube}, Tomada de Tempo: ${sync.data.tomadaDeTempo}).${sync.data.errors.length ? " Avisos: " + sync.data.errors.join("; ") : ""}`
+              : sync.isError ? "Não consegui atualizar agora. Tente de novo em instantes." : "Fontes: Grande Prêmio, Elleven TV, CRAV TV, F1BC Esports (YouTube) e Tomada de Tempo. Atualiza sozinho a cada 6 horas."}
+          </p>
+          <button type="button" disabled={sync.isPending} onClick={() => sync.mutate()} className="h-9 px-4 rounded-full bg-card border border-line text-bronze text-[13px] font-medium hover:border-bronze disabled:opacity-60 shrink-0">
+            {sync.isPending ? "Buscando…" : "Atualizar grade"}
+          </button>
+        </div>
         {!next && <EmptyState title="Nenhuma transmissão" text="Não há eventos programados neste filtro nos próximos dias." />}
         {next && (
           <article className="bg-card border border-line rounded-[14px] shadow-card p-6 md:p-10 md:grid md:grid-cols-[260px_minmax(0,1fr)] md:gap-12 md:items-end">

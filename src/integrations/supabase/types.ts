@@ -97,9 +97,11 @@ export type Database = {
           channel: string
           created_at: string
           duration_minutes: number
+          external_id: string | null
           id: string
           modality: string
           series: string
+          source: string
           starts_at: string
           stream_url: string | null
           title: string
@@ -108,9 +110,11 @@ export type Database = {
           channel: string
           created_at?: string
           duration_minutes?: number
+          external_id?: string | null
           id?: string
           modality?: string
           series: string
+          source?: string
           starts_at: string
           stream_url?: string | null
           title: string
@@ -119,9 +123,11 @@ export type Database = {
           channel?: string
           created_at?: string
           duration_minutes?: number
+          external_id?: string | null
           id?: string
           modality?: string
           series?: string
+          source?: string
           starts_at?: string
           stream_url?: string | null
           title?: string
@@ -161,6 +167,36 @@ export type Database = {
           send_time?: string
           states?: string[]
           updated_at?: string
+        }
+        Relationships: []
+      }
+      youtube_sources: {
+        Row: {
+          active: boolean
+          channel_id: string | null
+          created_at: string
+          id: string
+          modality: string
+          name: string
+          search_query: string
+        }
+        Insert: {
+          active?: boolean
+          channel_id?: string | null
+          created_at?: string
+          id?: string
+          modality?: string
+          name: string
+          search_query: string
+        }
+        Update: {
+          active?: boolean
+          channel_id?: string | null
+          created_at?: string
+          id?: string
+          modality?: string
+          name?: string
+          search_query?: string
         }
         Relationships: []
       }

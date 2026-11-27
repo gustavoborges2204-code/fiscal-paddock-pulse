@@ -10,14 +10,17 @@ export const CATEGORIES = [
   { id: "dou", label: "Diário Oficial da União" },
 ] as const;
 
-export const STATES = ["SP", "RJ", "MG", "RS", "PR", "SC", "BA", "GO", "PE"] as const;
+export const STATES = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"] as const;
 export const NATIONAL = "BR";
 export const DAILY_LIMITS = [3, 5, 10] as const;
 export const SEND_HOURS = Array.from({ length: 18 }, (_, i) => `${String(i + 5).padStart(2, "0")}:00`);
 
 export const STATE_NAMES: Record<string, string> = {
-  BR: "Federal", SP: "São Paulo", RJ: "Rio de Janeiro", MG: "Minas Gerais", RS: "Rio Grande do Sul",
-  PR: "Paraná", SC: "Santa Catarina", BA: "Bahia", GO: "Goiás", PE: "Pernambuco",
+  BR: "Federal", AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará",
+  DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso",
+  MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco",
+  PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia",
+  RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
 };
 
 export type NewsItem = {
@@ -40,6 +43,12 @@ export function selectDigestItems(news: NewsItem[], prefs: Pick<Preferences, "st
     .filter((n) => prefs.categories.includes(n.category) || (wantsDou && n.source === "Diário Oficial da União"))
     .sort((a, b) => b.published_at.localeCompare(a.published_at))
     .slice(0, prefs.daily_limit);
+}
+
+/** Collected broadcasts are kept only if they start between 3 h ago and 14 days ahead. */
+export function inCollectWindow(startsAt: string, now: Date): boolean {
+  const t = new Date(startsAt).getTime();
+  return t >= now.getTime() - 3 * 3600_000 && t <= now.getTime() + 14 * 86400_000;
 }
 
 /** Date (YYYY-MM-DD) and HH:MM in Brasília time. */

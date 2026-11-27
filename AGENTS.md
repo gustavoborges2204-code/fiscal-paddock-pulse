@@ -36,3 +36,5 @@ use the editor.
 - Daily e-mail: hourly managed cron hits `/api/public/jobs/daily-digest`; send times are whole hours in America/Sao_Paulo. Why: one cheap hourly check covers any chosen hour.
 - Real delivery is not wired yet: needs a verified sender domain, then the scaffolded Lovable app-email helper inside `runDigest`.
 - Look: Warm Editorial kit tokens (bg, line, ink, bronze, sage, panel, Newsreader/Inter) in `src/styles.css`.
+- Race grid collector in `src/lib/paddock.server.ts`: YouTube Data API (`YOUTUBE_API_KEY`) upcoming lives from `youtube_sources` (channel_id resolved once by search) + Tomada de Tempo via Firecrawl gateway search and AI extraction; upserts `race_events` by `external_id`. Managed cron every 6 h hits `/api/public/jobs/collect-races`. Why: site is behind Cloudflare and channels change.
+- States list covers all 26 states + DF in `src/lib/radar.ts`. Why: user asked for every state.
