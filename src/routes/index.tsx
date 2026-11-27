@@ -1,23 +1,100 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { Badge, EmptyState, SectionTitle, Shell } from "@/components/radar/Shell";
+import { RaceRow } from "@/components/radar/RaceRow";
+import { newsQuery, prefsQuery, racesQuery } from "@/lib/queries";
+import { fmtDay, fmtWeekday, selectDigestItems, STATE_NAMES } from "@/lib/radar";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Edição de hoje — Radar & Paddock" },
+      { name: "description", content: "O briefing fiscal e tributário do dia e a grade da velocidade do fim de semana." },
+      { property: "og:title", content: "Edição de hoje — Radar & Paddock" },
+      { property: "og:description", content: "O briefing fiscal e tributário do dia e a grade da velocidade do fim de semana." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(newsQuery),
+      context.queryClient.ensureQueryData(racesQuery),
+      context.queryClient.ensureQueryData(prefsQuery),
+    ]),
+  component: Today,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Today() {
+  const { data: news } = useSuspenseQuery(newsQuery);
+  const { data: races } = useSuspenseQuery(racesQuery);
+  const { data: prefs } = useSuspenseQuery(prefsQuery);
+  const now = new Date().toISOString();
+  const picked = selectDigestItems(news, prefs);
+  const [lead, ...rest] = picked;
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
+    <Shell
+      title={`Briefing de ${fmtWeekday(now).toLowerCase()}`}
+      subtitle={fmtDay(now, { day: "numeric", month: "long", year: "numeric" })}
+      footer={
+        <footer className="hidden md:flex border-t border-line px-14 h-[66px] items-center text-[12px] text-muted-foreground">
+          <p>
+            Configuração atual: Envio diário às <b className="text-ink font-semibold">{prefs.send_time}</b> para{" "}
+            <span className="text-ink">{prefs.emails.join(", ") || "nenhum destinatário"}</span>
+            {!prefs.active && " (alerta pausado)"}
+          </p>
+          <Link to="/preferencias" className="ml-auto text-bronze hover:underline">Alterar preferências</Link>
+        </footer>
+      }
     >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+      <div className="px-4 md:px-14 pt-6 md:pt-12 grid gap-6 md:gap-12 md:grid-cols-[minmax(0,1fr)_392px] max-w-[1400px]">
+        <div className="space-y-6">
+          {!lead ? (
+            <EmptyState title="Nada novo por aqui" text="Nenhuma notícia combina com os estados e temas que você escolheu. Amplie suas preferências para ver mais." />
+          ) : (
+            <article className="bg-card border border-line rounded-[14px] shadow-card p-6 md:p-10">
+              <div className="flex flex-wrap gap-2">
+                <Badge>{lead.section || STATE_NAMES[lead.state]}</Badge>
+                {lead.tax && <Badge>{lead.tax}</Badge>}
+              </div>
+              <h1 className="font-display text-[30px] md:text-[38px] leading-[1.12] font-medium tracking-[-0.01em] mt-6 max-w-[460px] text-balance">{lead.title}</h1>
+              <div className="w-12 h-px bg-bronze my-7" />
+              <p className="font-display text-[18px] leading-[1.6] text-ink/80 max-w-[580px]">{lead.summary}</p>
+              <div className="flex gap-6 mt-7 text-[12px]">
+                <span className="text-muted-foreground">{lead.read_minutes} min de leitura</span>
+                {lead.url && (
+                  <a href={lead.url} target="_blank" rel="noreferrer" className="text-bronze hover:underline">
+                    Ler {lead.source === "Diário Oficial da União" ? "no Diário Oficial" : `em ${lead.source}`} ↗
+                  </a>
+                )}
+              </div>
+            </article>
+          )}
+          {rest.map((n) => (
+            <article key={n.id} className="bg-card border border-line rounded-[14px] px-6 md:px-10 py-7 grid grid-cols-[minmax(0,1fr)_auto] gap-6">
+              <div className="min-w-0">
+                <p className="text-[11px] text-sage font-medium">{n.section}</p>
+                <h2 className="font-display text-[21px] leading-[1.35] mt-1.5">
+                  {n.url ? <a href={n.url} target="_blank" rel="noreferrer" className="hover:text-bronze">{n.title}</a> : n.title}
+                </h2>
+              </div>
+              <span className="text-[12px] text-muted-foreground pt-6 whitespace-nowrap">{n.read_minutes} min de leitura</span>
+            </article>
+          ))}
+        </div>
+
+        <aside className="bg-panel border border-line rounded-[14px] p-8 self-start">
+          <SectionTitle>Fim de semana</SectionTitle>
+          <h2 className="font-display text-[26px] mt-2 mb-4">Grade da Velocidade</h2>
+          {races.length === 0 ? (
+            <p className="text-[13px] text-muted-foreground py-4">Nenhuma transmissão programada.</p>
+          ) : (
+            races.slice(0, 4).map((ev) => <RaceRow key={ev.id} ev={ev} compact />)
+          )}
+          <Link to="/automobilismo" className="inline-block mt-4 text-[12px] text-bronze hover:underline">Ver grade completa</Link>
+        </aside>
+      </div>
+    </Shell>
   );
 }

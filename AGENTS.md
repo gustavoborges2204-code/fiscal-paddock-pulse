@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Single-user app (no sign-in): preferences live in one `user_preferences` row (id=1), read/written only via server functions with the admin client. Why: personal tool, user asked for no accounts.
+- Pure rules (digest selection, send-time due check, Google Calendar link) live in `src/lib/radar.ts` with tests in `src/test/radar-rules.test.ts`. Why: they decide what is sent and when.
+- AI intro for the daily e-mail: `GEMINI_API_KEY` (user's own) first, then Lovable AI gateway Gemini model, then a plain fallback. Why: user asked for Gemini.
+- Daily e-mail: hourly managed cron hits `/api/public/jobs/daily-digest`; send times are whole hours in America/Sao_Paulo. Why: one cheap hourly check covers any chosen hour.
+- Real delivery is not wired yet: needs a verified sender domain, then the scaffolded Lovable app-email helper inside `runDigest`.
+- Look: Warm Editorial kit tokens (bg, line, ink, bronze, sage, panel, Newsreader/Inter) in `src/styles.css`.

@@ -1,0 +1,52 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { CATEGORIES, NATIONAL, STATES } from "./radar";
+
+export const getNews = createServerFn({ method: "GET" }).handler(async () => {
+  const { loadNews } = await import("./radar.server");
+  return loadNews(200);
+});
+
+export const getRaces = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - 3 * 3600_000).toISOString();
+  const { data, error } = await supabaseAdmin.from("race_events").select("*").gte("starts_at", since).order("starts_at").limit(100);
+  if (error) throw error;
+  return data ?? [];
+});
+
+export const getPrefs = createServerFn({ method: "GET" }).handler(async () => {
+  const { loadPrefs } = await import("./radar.server");
+  const { states, categories, send_time, daily_limit, emails, active } = await loadPrefs();
+  return { states, categories, send_time, daily_limit, emails, active };
+});
+
+const prefsSchema = z.object({
+  states: z.array(z.enum([NATIONAL, ...STATES])).min(1).max(10),
+  categories: z.array(z.enum(CATEGORIES.map((c) => c.id) as [string, ...string[]])).min(1),
+  send_time: z.string().regex(/^([01]\d|2[0-3]):00$/),
+  daily_limit: z.number().int().min(1).max(20),
+  emails: z.array(z.string().trim().email().max(255)).max(10),
+  active: z.boolean(),
+});
+
+export const savePrefs = createServerFn({ method: "POST" })
+  .inputValidator((d) => prefsSchema.parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("user_preferences").upsert({ id: 1, ...data, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    return { ok: true };
+  });
+
+export const getSends = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("email_sends").select("*").order("created_at", { ascending: false }).limit(5);
+  if (error) throw error;
+  return data ?? [];
+});
+
+export const sendTestEmail = createServerFn({ method: "POST" }).handler(async () => {
+  const { runDigest } = await import("./radar.server");
+  return runDigest("test");
+});

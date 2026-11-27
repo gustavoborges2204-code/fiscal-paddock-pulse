@@ -1,0 +1,116 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { z } from "zod";
+import { Badge, Chip, EmptyState, Shell } from "@/components/radar/Shell";
+import { newsQuery, prefsQuery } from "@/lib/queries";
+import { fmtDay, fmtTime, STATE_NAMES, type NewsItem } from "@/lib/radar";
+
+const FILTERS = [
+  { id: "todos", label: "Todos" },
+  { id: "SP", label: "SP" },
+  { id: "RJ", label: "RJ" },
+  { id: "reforma", label: "Reforma" },
+  { id: "BR", label: "Federal" },
+  { id: "MG", label: "MG" },
+  { id: "PR", label: "PR" },
+];
+
+export const Route = createFileRoute("/tributario")({
+  validateSearch: zodValidator(z.object({ f: fallback(z.string(), "todos").default("todos") })),
+  head: () => ({
+    meta: [
+      { title: "Radar Fiscal — Radar & Paddock" },
+      { name: "description", content: "Notícias e normas fiscais por estado: ICMS, IBS, CBS, ISS e a Reforma Tributária em resumos práticos." },
+      { property: "og:title", content: "Radar Fiscal — Radar & Paddock" },
+      { property: "og:description", content: "Notícias e normas fiscais por estado em resumos práticos." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(newsQuery), context.queryClient.ensureQueryData(prefsQuery)]),
+  component: Fiscal,
+});
+
+function matches(n: NewsItem, f: string) {
+  if (n.category !== "tributario") return false;
+  if (f === "todos") return true;
+  if (f === "reforma") return n.tax === "IBS" || n.tax === "CBS" || /reforma/i.test(n.title);
+  return n.state === f;
+}
+
+function Fiscal() {
+  const { f } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const { data: news } = useSuspenseQuery(newsQuery);
+  const { data: prefs } = useSuspenseQuery(prefsQuery);
+  const list = news.filter((n) => matches(n, f));
+  const [lead, second, ...rest] = list;
+  const now = new Date().toISOString();
+  const last = news[0]?.published_at;
+
+  return (
+    <Shell title="Radar Fiscal" subtitle={fmtDay(now)}>
+      <div className="border-b border-line md:border-0">
+        <div className="px-5 md:px-14 py-4 md:pt-10 flex gap-2.5 overflow-x-auto [scrollbar-width:none]">
+          {FILTERS.map((x) => (
+            <Chip key={x.id} active={f === x.id} onClick={() => navigate({ search: { f: x.id } })} className="md:h-9 h-11 md:text-[13px] text-[15px] px-5">
+              {x.label}
+            </Chip>
+          ))}
+        </div>
+      </div>
+
+      <div className="px-4 md:px-14 pt-5 md:pt-6 max-w-[1100px] space-y-5">
+        {!lead && <EmptyState title="Nenhuma notícia neste filtro" text="Tente outro estado ou volte para Todos." />}
+        {lead && (
+          <article className="bg-card border border-line rounded-[14px] shadow-card p-6 md:p-10">
+            <div className="flex items-center justify-between">
+              <Badge>{STATE_NAMES[lead.state]}{lead.tax ? ` / ${lead.tax}` : ""}</Badge>
+              <span className="text-[13px] text-muted-foreground">{lead.read_minutes} min</span>
+            </div>
+            <h1 className="font-display text-[30px] md:text-[36px] leading-[1.12] font-medium tracking-[-0.01em] mt-5 text-balance">
+              {lead.url ? <a href={lead.url} target="_blank" rel="noreferrer" className="hover:text-bronze">{lead.title}</a> : lead.title}
+            </h1>
+            <div className="w-10 h-px bg-bronze my-6" />
+            <ul className="space-y-3">
+              {(lead.bullets.length ? lead.bullets : [lead.summary]).map((b) => (
+                <li key={b} className="grid grid-cols-[14px_minmax(0,1fr)] gap-2.5 font-display text-[17px] md:text-[18px] leading-[1.45]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-bronze mt-[11px]" />
+                  {b}
+                </li>
+              ))}
+            </ul>
+          </article>
+        )}
+        {second && (
+          <article className="bg-card border border-line rounded-[14px] p-5 md:p-8">
+            <Badge tone="bronze">{STATE_NAMES[second.state]}</Badge>
+            <h2 className="font-display text-[21px] md:text-[24px] leading-[1.3] mt-4">
+              {second.url ? <a href={second.url} target="_blank" rel="noreferrer" className="hover:text-bronze">{second.title}</a> : second.title}
+            </h2>
+            <p className="text-[14px] text-muted-foreground mt-3 leading-relaxed">{second.summary}</p>
+          </article>
+        )}
+        {rest.map((n) => (
+          <a
+            key={n.id}
+            href={n.url ?? "#"}
+            target="_blank"
+            rel="noreferrer"
+            className="bg-card border border-line rounded-[14px] px-5 md:px-8 py-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 hover:border-bronze/40 transition"
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] text-sage font-medium">{STATE_NAMES[n.state]}{n.tax ? ` · ${n.tax}` : ""}</p>
+              <h3 className="font-display text-[20px] leading-[1.3] mt-1">{n.title}</h3>
+            </div>
+            <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24" className="text-bronze"><path d="M9 6l6 6-6 6" /></svg>
+          </a>
+        ))}
+        <p className="text-center text-[12px] text-muted-foreground pt-4">
+          Última atualização: <span className="text-ink">{last ? fmtTime(last) : "—"}</span> | Próximo envio: <span className="text-ink">{prefs.active ? prefs.send_time : "pausado"}</span>
+        </p>
+      </div>
+    </Shell>
+  );
+}
