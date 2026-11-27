@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import logo from "@/assets/logo-crest.png";
 
 const NAV = [
   { to: "/", label: "Edição de hoje", tab: "Hoje" },
@@ -11,8 +12,9 @@ const NAV = [
 
 export function Brand({ size = "lg" }: { size?: "lg" | "sm" }) {
   return (
-    <Link to="/" className={cn("font-display font-medium tracking-tight whitespace-nowrap", size === "lg" ? "text-[24px]" : "text-[20px]")}>
-      Radar <span className="italic text-bronze">&amp;</span> Paddock
+    <Link to="/" className={cn("flex items-center gap-2.5 font-display font-medium tracking-tight whitespace-nowrap", size === "lg" ? "text-[24px]" : "text-[20px]")}>
+      <img src={logo} alt="" width={size === "lg" ? 34 : 28} height={size === "lg" ? 34 : 28} className="shrink-0 drop-shadow-sm" />
+      <span>Radar <span className="italic text-bronze">&amp;</span> Paddock</span>
     </Link>
   );
 }
@@ -51,6 +53,7 @@ export function Shell({ title, subtitle, children, footer }: { title: string; su
             </Link>
           </div>
         </div>
+        <div className="race-stripe" aria-hidden="true" />
       </header>
 
       {/* Mobile header */}
@@ -65,6 +68,7 @@ export function Shell({ title, subtitle, children, footer }: { title: string; su
             <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
           </Link>
         </div>
+        <div className="race-stripe" aria-hidden="true" />
       </header>
 
       <main className="flex-1 pb-32 md:pb-12">{children}</main>

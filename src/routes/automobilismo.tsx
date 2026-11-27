@@ -94,17 +94,18 @@ function Paddock() {
         </div>
         {!next && <EmptyState title="Nenhuma transmissão" text="Não há eventos programados neste filtro nos próximos dias." />}
         {next && (
-          <article className="bg-card border border-line rounded-[14px] shadow-card p-6 md:p-10 md:grid md:grid-cols-[260px_minmax(0,1fr)] md:gap-12 md:items-end">
-            <div>
+          <article className="relative overflow-hidden bg-card border border-line border-l-4 border-l-bronze rounded-[14px] shadow-card p-6 md:p-10 md:grid md:grid-cols-[260px_minmax(0,1fr)] md:gap-12 md:items-end">
+            <div aria-hidden="true" className="checker-fade absolute top-0 right-0 h-full w-40 md:w-64 pointer-events-none" />
+            <div className="relative">
               <div className="flex items-center gap-2.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-bronze" />
+                <span className="w-1.5 h-1.5 rounded-full bg-bronze animate-pulse" />
                 <SectionTitle>Ao Vivo a seguir</SectionTitle>
               </div>
               <p className="font-display text-[64px] md:text-[72px] leading-none font-medium mt-4">{fmtTime(next.starts_at)}</p>
               <p className="text-[13px] text-muted-foreground mt-2">{fmtWeekday(next.starts_at)}, {fmtDay(next.starts_at)}</p>
               <div className="w-12 h-px bg-bronze my-6 md:hidden" />
             </div>
-            <div>
+            <div className="relative">
               <h1 className="font-display text-[26px] md:text-[30px] leading-[1.2]">{next.title}</h1>
               <div className="mt-4 flex gap-2 flex-wrap"><Badge>{next.channel}</Badge><Badge tone="bronze">{next.modality === "virtual" ? "Virtual" : "Real"}</Badge></div>
               <div className="mt-7 flex flex-col md:flex-row gap-3">
