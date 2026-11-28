@@ -53,7 +53,7 @@ function Today() {
           {!lead ? (
             <EmptyState title="Nada novo por aqui" text="Nenhuma notícia combina com os estados e temas que você escolheu. Amplie suas preferências para ver mais." />
           ) : (
-            <article className="bg-card border border-line rounded-[14px] shadow-card p-6 md:p-10">
+            <article className="relative overflow-hidden bg-card border border-line border-l-4 border-l-bronze rounded-[14px] shadow-card p-5 md:p-10">
               <div className="flex flex-wrap gap-2">
                 <Badge>{lead.section || STATE_NAMES[lead.state]}</Badge>
                 {lead.tax && <Badge>{lead.tax}</Badge>}
@@ -72,7 +72,7 @@ function Today() {
             </article>
           )}
           {rest.map((n) => (
-            <article key={n.id} className="bg-card border border-line rounded-[14px] px-6 md:px-10 py-7 grid grid-cols-[minmax(0,1fr)_auto] gap-6">
+            <article key={n.id} className="bg-card border border-line rounded-[14px] px-4 md:px-10 py-6 md:py-7 grid grid-cols-[minmax(0,1fr)_auto] gap-4 md:gap-6">
               <div className="min-w-0">
                 <p className="text-[11px] text-sage font-medium">{n.section}</p>
                 <h2 className="font-display text-[21px] leading-[1.35] mt-1.5">

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/logo-crest.png";
+import { Emblem } from "./Emblem";
 
 const NAV = [
   { to: "/", label: "Edição de hoje", tab: "Hoje" },
@@ -13,7 +14,7 @@ const NAV = [
 export function Brand({ size = "lg" }: { size?: "lg" | "sm" }) {
   return (
     <Link to="/" className={cn("flex items-center gap-2.5 font-display font-medium tracking-tight whitespace-nowrap", size === "lg" ? "text-[24px]" : "text-[20px]")}>
-      <img src={logo} alt="" width={size === "lg" ? 34 : 28} height={size === "lg" ? 34 : 28} className="shrink-0 drop-shadow-sm" />
+      {size === "lg" ? <img src={logo} alt="" width={34} height={34} className="shrink-0 drop-shadow-sm" /> : <Emblem size={30} className="shrink-0" />}
       <span>Radar <span className="italic text-bronze">&amp;</span> Paddock</span>
     </Link>
   );
@@ -58,9 +59,9 @@ export function Shell({ title, subtitle, children, footer }: { title: string; su
 
       {/* Mobile header */}
       <header className="md:hidden sticky top-0 z-20 bg-bg/95 backdrop-blur-sm border-b border-line">
-        <div className="px-5 h-[60px] flex items-center gap-3">
+        <div className="px-4 h-[60px] grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
           <Brand size="sm" />
-          <div className="ml-auto min-w-0 text-right">
+          <div className="min-w-0 text-right">
             <p className="text-[13px] font-medium truncate">{title}</p>
             <p className="text-[11px] text-muted-foreground truncate">{subtitle}</p>
           </div>
@@ -75,14 +76,14 @@ export function Shell({ title, subtitle, children, footer }: { title: string; su
       {footer}
 
       {/* Mobile floating tabs */}
-      <nav className="md:hidden fixed bottom-5 inset-x-4 z-30 bg-card/95 backdrop-blur-sm border border-line rounded-full shadow-card p-1.5 grid grid-cols-4">
+      <nav className="md:hidden fixed bottom-4 inset-x-3 z-30 bg-card/95 backdrop-blur-sm border border-line rounded-full shadow-card p-1.5 grid grid-cols-4 gap-1 overflow-hidden">
         {NAV.map((n) => (
           <Link
             key={n.to}
             to={n.to}
             activeOptions={{ exact: n.to === "/" }}
-            className="h-11 rounded-full grid place-items-center text-[13px] text-muted-foreground"
-            activeProps={{ className: "!bg-panel !text-ink font-medium" }}
+            className="relative h-11 rounded-full grid place-items-center text-[13px] text-muted-foreground after:absolute after:bottom-1 after:h-[3px] after:w-4 after:rounded-full after:bg-transparent"
+            activeProps={{ className: "!bg-panel !text-ink font-medium after:!bg-bronze" }}
           >
             {n.tab}
           </Link>
@@ -131,7 +132,7 @@ export function CalendarIcon({ className }: { className?: string }) {
 
 export function EmptyState({ title, text }: { title: string; text: string }) {
   return (
-    <div className="bg-card border border-dashed border-line rounded-[14px] p-8 text-center">
+    <div className="bg-card border border-dashed border-line border-l-4 border-l-bronze/60 rounded-[14px] p-6 md:p-8 text-center">
       <p className="font-display text-[20px]">{title}</p>
       <p className="text-[13px] text-muted-foreground mt-2">{text}</p>
     </div>

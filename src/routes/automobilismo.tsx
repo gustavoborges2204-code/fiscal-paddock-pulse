@@ -94,7 +94,7 @@ function Paddock() {
         </div>
         {!next && <EmptyState title="Nenhuma transmissão" text="Não há eventos programados neste filtro nos próximos dias." />}
         {next && (
-          <article className="relative overflow-hidden bg-card border border-line border-l-4 border-l-bronze rounded-[14px] shadow-card p-6 md:p-10 md:grid md:grid-cols-[260px_minmax(0,1fr)] md:gap-12 md:items-end">
+          <article className="relative overflow-hidden bg-card border border-line border-l-4 border-l-bronze rounded-[14px] shadow-card p-5 md:p-10 md:grid md:grid-cols-[260px_minmax(0,1fr)] md:gap-12 md:items-end">
             <div aria-hidden="true" className="checker-fade absolute top-0 right-0 h-full w-40 md:w-64 pointer-events-none" />
             <div className="relative">
               <div className="flex items-center gap-2.5">
@@ -130,8 +130,9 @@ function Paddock() {
         {groups.size > 0 && (
           <div className="grid md:grid-cols-2 gap-6">
             {[...groups.values()].map((evs) => (
-              <section key={evs[0]!.id} className="bg-panel border border-line rounded-[14px] px-6 md:px-8 py-7">
-                <h2 className="font-display text-[24px]">{fmtWeekday(evs[0]!.starts_at)}, {fmtDay(evs[0]!.starts_at)}</h2>
+              <section key={evs[0]!.id} className="relative overflow-hidden bg-panel border border-line rounded-[14px] px-4 md:px-8 py-6 md:py-7">
+                <div className="race-stripe absolute inset-x-0 top-0" aria-hidden="true" />
+                <h2 className="font-display text-[22px] md:text-[24px] capitalize">{fmtWeekday(evs[0]!.starts_at)}, {fmtDay(evs[0]!.starts_at)}</h2>
                 <p className="text-[12px] text-muted-foreground mt-1">{evs.length} {evs.length === 1 ? "transmissão" : "transmissões"}</p>
                 <div className="mt-2">{evs.map((e) => <RaceRow key={e.id} ev={e} />)}</div>
               </section>
@@ -140,12 +141,12 @@ function Paddock() {
         )}
 
         {list.length > 0 && (
-          <section className="bg-card border border-line rounded-[14px] px-6 md:px-8 py-6 grid md:grid-cols-[minmax(0,1fr)_auto] gap-4 items-center">
+          <section className="bg-card border border-line border-l-4 border-l-sage rounded-[14px] px-4 md:px-8 py-6 grid md:grid-cols-[minmax(0,1fr)_auto] gap-4 items-center">
             <div>
               <SectionTitle>Sincronizar</SectionTitle>
               <p className="text-[13px] text-muted-foreground mt-2">Baixe todas as {list.length} transmissões deste filtro e importe no Google Agenda de uma vez, com lembrete de 30 min.</p>
             </div>
-            <div className="flex gap-3">
+            <div className="grid grid-cols-1 sm:flex gap-3">
               <button type="button" onClick={() => downloadIcs(list)} className="h-11 px-6 rounded-full bg-card border border-line text-bronze text-[14px] font-medium hover:border-bronze">
                 Baixar agenda (.ics)
               </button>

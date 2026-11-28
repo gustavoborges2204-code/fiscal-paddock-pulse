@@ -64,7 +64,7 @@ function Fiscal() {
       <div className="px-4 md:px-14 pt-5 md:pt-6 max-w-[1100px] space-y-5">
         {!lead && <EmptyState title="Nenhuma notícia neste filtro" text="Tente outro estado ou volte para Todos." />}
         {lead && (
-          <article className="bg-card border border-line rounded-[14px] shadow-card p-6 md:p-10">
+          <article className="relative overflow-hidden bg-card border border-line border-l-4 border-l-bronze rounded-[14px] shadow-card p-5 md:p-10">
             <div className="flex items-center justify-between">
               <Badge>{STATE_NAMES[lead.state]}{lead.tax ? ` / ${lead.tax}` : ""}</Badge>
               <span className="text-[13px] text-muted-foreground">{lead.read_minutes} min</span>
@@ -98,7 +98,7 @@ function Fiscal() {
             href={n.url ?? "#"}
             target="_blank"
             rel="noreferrer"
-            className="bg-card border border-line rounded-[14px] px-5 md:px-8 py-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 hover:border-bronze/40 transition"
+            className="bg-card border border-line rounded-[14px] px-4 md:px-8 py-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:gap-4 hover:border-bronze/40 transition"
           >
             <div className="min-w-0">
               <p className="text-[11px] text-sage font-medium">{STATE_NAMES[n.state]}{n.tax ? ` · ${n.tax}` : ""}</p>
