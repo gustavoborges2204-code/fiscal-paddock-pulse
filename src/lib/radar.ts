@@ -102,3 +102,11 @@ export function fmtDay(iso: string, opts: Intl.DateTimeFormatOptions = { day: "n
 export function categoryLabel(id: string) {
   return CATEGORIES.find((c) => c.id === id)?.label ?? id;
 }
+
+/** Races only: drops practice, qualifying and motorcycle series from the grid. */
+export function isWantedRace(series: string, title: string): boolean {
+  const t = `${series} ${title}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/motogp|moto ?2|moto ?3|motoe|superbike|wsbk|motovelocidade|motocross|supercross|moto1000|\bmoto\b/.test(t)) return false;
+  if (/treino|classifica|qualify|quali\b|\bfp[1-3]\b|practice|shootout|warm.?up/.test(t)) return false;
+  return true;
+}

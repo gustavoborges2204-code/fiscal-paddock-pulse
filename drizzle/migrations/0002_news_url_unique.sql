@@ -1,0 +1,1 @@
+DELETE FROM public.news_items; CREATE UNIQUE INDEX news_items_url_key ON public.news_items (url);

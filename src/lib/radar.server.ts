@@ -64,8 +64,9 @@ export function renderDigestHtml(items: NewsItem[], intro: string, now: Date): s
 <p style="margin:0 0 8px;font:500 11px ${sans};color:#4A7C59;text-transform:uppercase;letter-spacing:.08em">${esc(STATE_NAMES[n.state] ?? n.state)} · ${esc(categoryLabel(n.category))}${n.tax ? " · " + esc(n.tax) : ""}</p>
 <h2 style="margin:0;font:500 20px/1.25 ${serif};color:#24211D">${esc(n.title)}</h2>
 <div style="width:40px;height:1px;background:#9A5B32;margin:14px 0"></div>
-${n.bullets.length ? `<ul style="margin:0;padding-left:18px;font:16px/1.55 ${serif};color:#24211D">${n.bullets.map((b) => `<li style="margin:0 0 4px">${esc(b)}</li>`).join("")}</ul>` : `<p style="margin:0;font:16px/1.55 ${serif};color:#24211D">${esc(n.summary)}</p>`}
-<p style="margin:14px 0 0;font:12px ${sans};color:#7A736A">${n.read_minutes} min de leitura · ${esc(n.source)}${n.url ? ` · <a href="${esc(n.url)}" style="color:#9A5B32">Ler na fonte ↗</a>` : ""}</p>
+<p style="margin:0 0 12px;font:16px/1.6 ${serif};color:#24211D">${esc(n.summary)}</p>
+${n.bullets.length ? `<ul style="margin:0;padding-left:18px;font:15px/1.5 ${serif};color:#4A453E">${n.bullets.map((b) => `<li style="margin:0 0 4px">${esc(b)}</li>`).join("")}</ul>` : ""}
+<p style="margin:14px 0 0;font:12px ${sans};color:#7A736A">Publicado em ${esc(fmtDay(n.published_at, { day: "numeric", month: "long", year: "numeric" }))} · ${esc(n.source)}${n.url ? ` · <a href="${esc(n.url)}" style="color:#9A5B32">Ler na fonte ↗</a>` : ""}</p>
 </td></tr></table></td></tr>`,
     )
     .join("");

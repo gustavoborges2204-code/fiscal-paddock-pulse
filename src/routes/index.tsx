@@ -62,7 +62,7 @@ function Today() {
               <div className="w-12 h-px bg-bronze my-7" />
               <p className="font-display text-[18px] leading-[1.6] text-ink/80 max-w-[580px]">{lead.summary}</p>
               <div className="flex gap-6 mt-7 text-[12px]">
-                <span className="text-muted-foreground">{lead.read_minutes} min de leitura</span>
+                <span className="text-muted-foreground">Publicado em {fmtDay(lead.published_at, { day: "numeric", month: "short", year: "numeric" })} · {lead.read_minutes} min de leitura</span>
                 {lead.url && (
                   <a href={lead.url} target="_blank" rel="noreferrer" className="text-bronze hover:underline">
                     Ler {lead.source === "Diário Oficial da União" ? "no Diário Oficial" : `em ${lead.source}`} ↗
@@ -74,7 +74,7 @@ function Today() {
           {rest.map((n) => (
             <article key={n.id} className="bg-card border border-line rounded-[14px] px-4 md:px-10 py-6 md:py-7 grid grid-cols-[minmax(0,1fr)_auto] gap-4 md:gap-6">
               <div className="min-w-0">
-                <p className="text-[11px] text-sage font-medium">{n.section}</p>
+                <p className="text-[11px] text-sage font-medium">{n.section || STATE_NAMES[n.state]} · <span className="text-muted-foreground">{fmtDay(n.published_at, { day: "numeric", month: "short", year: "numeric" })} · {n.source}</span></p>
                 <h2 className="font-display text-[21px] leading-[1.35] mt-1.5">
                   {n.url ? <a href={n.url} target="_blank" rel="noreferrer" className="hover:text-bronze">{n.title}</a> : n.title}
                 </h2>

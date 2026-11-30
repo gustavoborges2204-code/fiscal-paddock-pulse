@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { CATEGORIES, NATIONAL, STATES } from "./radar";
+import { CATEGORIES, isWantedRace, NATIONAL, STATES } from "./radar";
 
 export const getNews = createServerFn({ method: "GET" }).handler(async () => {
   const { loadNews } = await import("./radar.server");
@@ -12,7 +12,7 @@ export const getRaces = createServerFn({ method: "GET" }).handler(async () => {
   const since = new Date(Date.now() - 3 * 3600_000).toISOString();
   const { data, error } = await supabaseAdmin.from("race_events").select("*").gte("starts_at", since).order("starts_at").limit(100);
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).filter((r) => isWantedRace(r.series, r.title));
 });
 
 export const getPrefs = createServerFn({ method: "GET" }).handler(async () => {
@@ -54,4 +54,9 @@ export const sendTestEmail = createServerFn({ method: "POST" }).handler(async ()
 export const refreshRaces = createServerFn({ method: "POST" }).handler(async () => {
   const { collectRaces } = await import("./paddock.server");
   return collectRaces();
+});
+
+export const refreshNews = createServerFn({ method: "POST" }).handler(async () => {
+  const { collectNews } = await import("./news.server");
+  return collectNews();
 });

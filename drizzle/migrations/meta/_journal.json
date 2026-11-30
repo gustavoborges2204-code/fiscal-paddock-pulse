@@ -15,6 +15,13 @@
       "when": 1795797123280,
       "tag": "0001_race_sources_collector",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796037768046,
+      "tag": "0002_news_url_unique",
+      "breakpoints": true
     }
   ]
 }

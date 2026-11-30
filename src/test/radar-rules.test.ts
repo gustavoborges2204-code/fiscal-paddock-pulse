@@ -50,3 +50,11 @@ describe("broadcast collection window", () => {
     expect(inCollectWindow("2026-12-12T13:00:00Z", now)).toBe(false);
   });
 });
+
+import { isWantedRace } from "@/lib/radar";
+describe("isWantedRace", () => {
+  it("keeps races", () => expect(isWantedRace("Fórmula 1", "GP do Catar: Corrida")).toBe(true));
+  it("drops free practice", () => expect(isWantedRace("Fórmula 1", "GP do Catar: Treino Livre 2")).toBe(false));
+  it("drops qualifying", () => expect(isWantedRace("Grande Prêmio", "F1 NO CATAR: ASSISTA À CLASSIFICAÇÃO")).toBe(false));
+  it("drops motorcycle racing", () => expect(isWantedRace("Moto2", "GP de Valência — Corrida")).toBe(false));
+});

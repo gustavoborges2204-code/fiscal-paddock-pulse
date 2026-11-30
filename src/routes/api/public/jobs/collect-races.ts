@@ -8,7 +8,9 @@ export const Route = createFileRoute("/api/public/jobs/collect-races")({
         const authFailure = await authenticateCronRequest(request);
         if (authFailure) return authFailure;
         const { collectRaces } = await import("@/lib/paddock.server");
-        return Response.json(await collectRaces());
+        const { collectNews } = await import("@/lib/news.server");
+        const [races, news] = await Promise.all([collectRaces(), collectNews()]);
+        return Response.json({ races, news });
       },
     },
   },

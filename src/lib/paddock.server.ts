@@ -1,6 +1,6 @@
 import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { inCollectWindow } from "./radar";
+import { inCollectWindow, isWantedRace } from "./radar";
 
 type Row = { series: string; title: string; modality: string; starts_at: string; duration_minutes: number; channel: string; stream_url: string | null; source: string; external_id: string };
 const YT = "https://www.googleapis.com/youtube/v3";
@@ -96,7 +96,7 @@ export async function collectTomadaDeTempo(now = new Date()): Promise<{ rows: Ro
 
 export async function collectRaces(now = new Date()) {
   const [a, b] = await Promise.all([collectYoutube(now), collectTomadaDeTempo(now)]);
-  const rows = [...new Map([...a.rows, ...b.rows].map((r) => [r.external_id, r])).values()];
+  const rows = [...new Map([...a.rows, ...b.rows].filter((r) => isWantedRace(r.series, r.title)).map((r) => [r.external_id, r])).values()];
   if (rows.length) {
     const { error } = await supabaseAdmin.from("race_events").upsert(rows, { onConflict: "external_id" });
     if (error) throw error;

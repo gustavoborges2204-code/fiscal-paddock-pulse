@@ -67,7 +67,7 @@ function Fiscal() {
           <article className="relative overflow-hidden bg-card border border-line border-l-4 border-l-bronze rounded-[14px] shadow-card p-5 md:p-10">
             <div className="flex items-center justify-between">
               <Badge>{STATE_NAMES[lead.state]}{lead.tax ? ` / ${lead.tax}` : ""}</Badge>
-              <span className="text-[13px] text-muted-foreground">{lead.read_minutes} min</span>
+              <span className="text-[13px] text-muted-foreground">{fmtDay(lead.published_at, { day: "numeric", month: "short", year: "numeric" })} · {lead.read_minutes} min</span>
             </div>
             <h1 className="font-display text-[30px] md:text-[36px] leading-[1.12] font-medium tracking-[-0.01em] mt-5 text-balance">
               {lead.url ? <a href={lead.url} target="_blank" rel="noreferrer" className="hover:text-bronze">{lead.title}</a> : lead.title}
@@ -90,6 +90,7 @@ function Fiscal() {
               {second.url ? <a href={second.url} target="_blank" rel="noreferrer" className="hover:text-bronze">{second.title}</a> : second.title}
             </h2>
             <p className="text-[14px] text-muted-foreground mt-3 leading-relaxed">{second.summary}</p>
+            <p className="text-[12px] text-muted-foreground mt-3">Publicado em {fmtDay(second.published_at, { day: "numeric", month: "short", year: "numeric" })} · {second.source}</p>
           </article>
         )}
         {rest.map((n) => (
@@ -101,7 +102,7 @@ function Fiscal() {
             className="bg-card border border-line rounded-[14px] px-4 md:px-8 py-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:gap-4 hover:border-bronze/40 transition"
           >
             <div className="min-w-0">
-              <p className="text-[11px] text-sage font-medium">{STATE_NAMES[n.state]}{n.tax ? ` · ${n.tax}` : ""}</p>
+              <p className="text-[11px] text-sage font-medium">{STATE_NAMES[n.state]}{n.tax ? ` · ${n.tax}` : ""} <span className="text-muted-foreground">· {fmtDay(n.published_at, { day: "numeric", month: "short", year: "numeric" })} · {n.source}</span></p>
               <h3 className="font-display text-[20px] leading-[1.3] mt-1">{n.title}</h3>
             </div>
             <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24" className="text-bronze"><path d="M9 6l6 6-6 6" /></svg>

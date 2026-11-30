@@ -38,3 +38,6 @@ use the editor.
 - Look: Warm Editorial kit tokens (bg, line, ink, bronze, sage, panel, Newsreader/Inter) in `src/styles.css`.
 - Race grid collector in `src/lib/paddock.server.ts`: YouTube Data API (`YOUTUBE_API_KEY`) upcoming lives from `youtube_sources` (channel_id resolved once by search) + Tomada de Tempo via Firecrawl gateway search and AI extraction; upserts `race_events` by `external_id`. Managed cron every 6 h hits `/api/public/jobs/collect-races`. Why: site is behind Cloudflare and channels change.
 - States list covers all 26 states + DF in `src/lib/radar.ts`. Why: user asked for every state.
+
+- News collector `src/lib/news.server.ts`: Firecrawl search for article pages + AI summary/date extraction, upsert by unique `url`; runs with the 6 h collect job. Items without a real publication date are skipped. Why: links must open the article itself and show its date.
+- Race grid keeps races only: `isWantedRace` drops practice, qualifying and motorcycle series, applied at collect and read. Why: user asked.
