@@ -79,16 +79,52 @@ ${cards || `<tr><td style="font:15px ${sans};color:#7A736A">Nada novo hoje.</td>
 </table></td></tr></table></body></html>`;
 }
 
-/** Builds the digest for the saved preferences and records the attempt. Delivery needs a verified sender domain. */
+const GMAIL_URL = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
+const b64 = (s: string) => btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
+const hdr = (v: string) => (/^[\x00-\x7F]*$/.test(v) ? v : `=?UTF-8?B?${b64(v)}?=`);
+
+/** Sends one HTML e-mail through the linked Gmail connection. */
+export async function sendGmail(to: string[], subject: string, html: string): Promise<void> {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const gmailKey = process.env["GOOGLE_MAIL_API_KEY"];
+  if (!lovableKey || !gmailKey) throw new Error("Conexão do Gmail não configurada");
+  const raw = b64(
+    [`To: ${to.join(", ")}`, `Subject: ${hdr(subject)}`, "MIME-Version: 1.0", 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(html).replace(/.{76}/g, "$&\r\n")].join("\r\n"),
+  ).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const r = await fetch(`${GMAIL_URL}/users/me/messages/send`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gmailKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ raw }),
+  });
+  if (!r.ok) {
+    const body = await r.text();
+    console.error(`Gmail send failed [${r.status}]: ${body}`);
+    throw new Error(`Gmail recusou o envio (${r.status})`);
+  }
+}
+
+/** Builds the digest for the saved preferences, sends it via Gmail and records the attempt. */
 export async function runDigest(kind: "test" | "daily", now = new Date()) {
   const prefs = await loadPrefs();
   const news = await loadNews();
   const items = selectDigestItems(news, prefs);
   const intro = await writeIntro(items);
   const html = renderDigestHtml(items, intro.text, now);
-  const status = "aguardando_dominio";
-  const detail = "E-mail montado. O envio real começa quando o domínio de envio for configurado.";
+  let status: "enviado" | "erro" | "sem_destinatarios" = "enviado";
+  let detail = `Enviado pelo Gmail para ${prefs.emails.length} destinatário(s).`;
+  if (prefs.emails.length === 0) {
+    status = "sem_destinatarios";
+    detail = "Nenhum destinatário cadastrado.";
+  } else {
+    const subject = `${kind === "test" ? "[Teste] " : ""}Radar & Paddock — briefing de ${fmtDay(now.toISOString(), { day: "numeric", month: "long" })}`;
+    try {
+      await sendGmail(prefs.emails, subject, html);
+    } catch (e) {
+      status = "erro";
+      detail = e instanceof Error ? e.message : "Falha no envio";
+    }
+  }
   await supabaseAdmin.from("email_sends").insert({ kind, recipients: prefs.emails, item_count: items.length, status, detail: `${detail} Resumo: ${intro.engine}.` });
-  if (kind === "daily") await supabaseAdmin.from("user_preferences").update({ last_sent_on: brtParts(now).date }).eq("id", 1);
-  return { html, itemCount: items.length, recipients: prefs.emails, status, engine: intro.engine };
+  if (kind === "daily" && status === "enviado") await supabaseAdmin.from("user_preferences").update({ last_sent_on: brtParts(now).date }).eq("id", 1);
+  return { html, itemCount: items.length, recipients: prefs.emails, status, detail, engine: intro.engine };
 }

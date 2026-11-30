@@ -34,7 +34,7 @@ use the editor.
 - Pure rules (digest selection, send-time due check, Google Calendar link) live in `src/lib/radar.ts` with tests in `src/test/radar-rules.test.ts`. Why: they decide what is sent and when.
 - AI intro for the daily e-mail: `GEMINI_API_KEY` (user's own) first, then Lovable AI gateway Gemini model, then a plain fallback. Why: user asked for Gemini.
 - Daily e-mail: hourly managed cron hits `/api/public/jobs/daily-digest`; send times are whole hours in America/Sao_Paulo. Why: one cheap hourly check covers any chosen hour.
-- Real delivery is not wired yet: needs a verified sender domain, then the scaffolded Lovable app-email helper inside `runDigest`.
+- Delivery: `runDigest` sends via the linked Gmail connector (gateway, `GOOGLE_MAIL_API_KEY`) from the owner's Gmail; status enviado/erro/sem_destinatarios in `email_sends`. Why: user asked to send from Gmail.
 - Look: Warm Editorial kit tokens (bg, line, ink, bronze, sage, panel, Newsreader/Inter) in `src/styles.css`.
 - Race grid collector in `src/lib/paddock.server.ts`: YouTube Data API (`YOUTUBE_API_KEY`) upcoming lives from `youtube_sources` (channel_id resolved once by search) + Tomada de Tempo via Firecrawl gateway search and AI extraction; upserts `race_events` by `external_id`. Managed cron every 6 h hits `/api/public/jobs/collect-races`. Why: site is behind Cloudflare and channels change.
 - States list covers all 26 states + DF in `src/lib/radar.ts`. Why: user asked for every state.

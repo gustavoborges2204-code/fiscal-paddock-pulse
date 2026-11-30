@@ -60,7 +60,9 @@ function PrefsPage() {
       qc.invalidateQueries({ queryKey: ["sends"] });
       qc.invalidateQueries({ queryKey: ["prefs"] });
       setPreview(r.html);
-      toast.success(`E-mail de teste montado com ${r.itemCount} notícias`);
+      if (r.status === "enviado") toast.success(`E-mail de teste enviado para ${r.recipients.length} destinatário(s), com ${r.itemCount} notícias`);
+      else if (r.status === "sem_destinatarios") toast.error("Adicione pelo menos um destinatário para enviar.");
+      else toast.error(`O e-mail não foi enviado: ${r.detail}`);
     },
     onError: () => toast.error("Não foi possível montar o e-mail de teste."),
   });
@@ -171,7 +173,7 @@ function PrefsPage() {
                 disabled={test.isPending}
                 className="mt-3 w-full h-11 rounded-full bg-ink text-bg text-[13px] font-medium disabled:opacity-60"
               >
-                {test.isPending ? "Montando e-mail com Gemini…" : "Disparar E-mail Teste Agora"}
+                {test.isPending ? "Enviando e-mail…" : "Disparar E-mail Teste Agora"}
               </button>
             </div>
             <div>
@@ -182,10 +184,10 @@ function PrefsPage() {
                 <ul className="mt-3 space-y-2.5">
                   {sends.map((s) => (
                     <li key={s.id} className="grid grid-cols-[10px_minmax(0,1fr)] gap-3 items-start text-[13px]">
-                      <span className={cn("w-2.5 h-2.5 rounded-full mt-1", s.status === "enviado" ? "bg-sage" : "bg-bronze")} />
+                      <span className={cn("w-2.5 h-2.5 rounded-full mt-1", s.status === "enviado" ? "bg-sage" : s.status === "erro" ? "bg-destructive" : "bg-bronze")} />
                       <span>
                         <b className="font-medium">{s.kind === "test" ? "Teste" : "Diário"}</b> · {fmtDay(s.created_at, { day: "numeric", month: "short" })} {fmtTime(s.created_at)} · {s.item_count} notícias ·{" "}
-                        <span className="text-muted-foreground">{s.status === "aguardando_dominio" ? "montado, aguardando domínio de envio" : s.status}</span>
+                        <span className="text-muted-foreground">{s.status === "enviado" ? "enviado" : s.status === "erro" ? "falhou no envio" : s.status === "sem_destinatarios" ? "sem destinatários" : s.status === "aguardando_dominio" ? "montado, não enviado" : s.status}</span>
                       </span>
                     </li>
                   ))}
@@ -201,7 +203,7 @@ function PrefsPage() {
           <DialogHeader className="px-6 pt-6">
             <DialogTitle className="font-display text-[22px] font-medium">Prévia do e-mail de hoje</DialogTitle>
             <DialogDescription>
-              Este é o e-mail que {p.emails.join(", ") || "seus destinatários"} vão receber. A entrega começa quando o domínio de envio estiver configurado.
+              Este é o e-mail enviado pelo seu Gmail para {p.emails.join(", ") || "seus destinatários"}.
             </DialogDescription>
           </DialogHeader>
           {preview && <iframe title="Prévia do e-mail" srcDoc={preview} sandbox="" className="w-full h-[60vh] border-t border-line" />}
