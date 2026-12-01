@@ -45,6 +45,32 @@ export function selectDigestItems(news: NewsItem[], prefs: Pick<Preferences, "st
     .slice(0, prefs.daily_limit);
 }
 
+export type FiscalFilter = { id: string; label: string };
+
+/** The Tributário filter row: everything, the reform, Federal and every one of the 27 states. */
+export const FISCAL_FILTERS: FiscalFilter[] = [
+  { id: "todos", label: "Todos" },
+  { id: "reforma", label: "Reforma" },
+  { id: NATIONAL, label: "Federal" },
+  ...STATES.map((s) => ({ id: s, label: s })),
+];
+
+/** Which fiscal news a Tributário filter keeps. */
+export function fiscalMatches(n: NewsItem, f: string): boolean {
+  if (n.category !== "tributario") return false;
+  if (f === "todos") return true;
+  if (f === "reforma") return n.tax === "IBS" || n.tax === "CBS" || /reforma/i.test(n.title);
+  return n.state === f;
+}
+
+/** Each collection run searches a rotating slice of states, so all 27 are covered within a few runs. */
+export function stateRotation(now: Date, size = 9): string[] {
+  const slot = Math.floor(now.getTime() / (6 * 3600_000));
+  const n = Math.min(size, STATES.length);
+  const start = (((slot * n) % STATES.length) + STATES.length) % STATES.length;
+  return Array.from({ length: n }, (_, i) => STATES[(start + i) % STATES.length] as string);
+}
+
 /** Collected broadcasts are kept only if they start between 3 h ago and 14 days ahead. */
 export function inCollectWindow(startsAt: string, now: Date): boolean {
   const t = new Date(startsAt).getTime();

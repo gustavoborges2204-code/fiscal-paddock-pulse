@@ -41,3 +41,4 @@ use the editor.
 
 - News collector `src/lib/news.server.ts`: Firecrawl search for article pages + AI summary/date extraction, upsert by unique `url`; runs with the 6 h collect job. Items without a real publication date are skipped. Why: links must open the article itself and show its date.
 - Race grid keeps races only: `isWantedRace` drops practice, qualifying and motorcycle series, applied at collect and read. Why: user asked.
+- Fiscal coverage is state-wide: the Tributário filter row is `FISCAL_FILTERS` (Todos, Reforma, Federal + all 27 UFs, dimmed when empty) and the news collector searches a rotating batch of 9 states per run (`stateRotation` in `src/lib/radar.ts`), so every UF is searched within three 6 h runs. Why: user asked the fiscal area to reach every state.

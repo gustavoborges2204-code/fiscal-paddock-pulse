@@ -58,3 +58,42 @@ describe("isWantedRace", () => {
   it("drops qualifying", () => expect(isWantedRace("Grande Prêmio", "F1 NO CATAR: ASSISTA À CLASSIFICAÇÃO")).toBe(false));
   it("drops motorcycle racing", () => expect(isWantedRace("Moto2", "GP de Valência — Corrida")).toBe(false));
 });
+
+import { FISCAL_FILTERS, fiscalMatches, stateRotation, STATES, NATIONAL } from "@/lib/radar";
+describe("Tributário filters", () => {
+  it("offer every one of the 27 states plus Federal, Todos and Reforma", () => {
+    const ids = FISCAL_FILTERS.map((f) => f.id);
+    expect(ids).toContain("todos");
+    expect(ids).toContain("reforma");
+    expect(ids).toContain(NATIONAL);
+    for (const s of STATES) expect(ids).toContain(s);
+    expect(FISCAL_FILTERS.filter((f) => (STATES as readonly string[]).includes(f.id)).length).toBe(27);
+  });
+
+  it("keeps only fiscal news of the chosen state", () => {
+    const ba = item({ state: "BA" });
+    const sp = item({ state: "SP" });
+    const fed = item({ state: "BR" });
+    expect(fiscalMatches(ba, "BA")).toBe(true);
+    expect(fiscalMatches(ba, "SP")).toBe(false);
+    expect(fiscalMatches(sp, "todos")).toBe(true);
+    expect(fiscalMatches(fed, "BR")).toBe(true);
+  });
+
+  it("keeps the reform under Reforma and drops other themes", () => {
+    expect(fiscalMatches(item({ tax: "IBS" }), "reforma")).toBe(true);
+    expect(fiscalMatches(item({ title: "Governo detalha a reforma do IBS" }), "reforma")).toBe(true);
+    expect(fiscalMatches(item({ tax: "ICMS", title: "Alíquota cheia" }), "reforma")).toBe(false);
+    expect(fiscalMatches(item({ category: "economia" }), "todos")).toBe(false);
+  });
+});
+
+describe("state coverage of the news collector", () => {
+  it("searches 9 states per run and all 27 within three runs", () => {
+    const t0 = new Date("2026-12-01T00:00:00Z").getTime();
+    const runs = [0, 1, 2].map((i) => stateRotation(new Date(t0 + i * 6 * 3600_000)));
+    for (const r of runs) expect(r.length).toBe(9);
+    expect(new Set(runs.flat()).size).toBe(27);
+    expect(runs.flat().filter((s) => (STATES as readonly string[]).includes(s)).length).toBe(27);
+  });
+});

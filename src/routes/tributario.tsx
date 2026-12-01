@@ -4,17 +4,7 @@ import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { Badge, Chip, EmptyState, Shell } from "@/components/radar/Shell";
 import { newsQuery, prefsQuery } from "@/lib/queries";
-import { fmtDay, fmtTime, STATE_NAMES, type NewsItem } from "@/lib/radar";
-
-const FILTERS = [
-  { id: "todos", label: "Todos" },
-  { id: "SP", label: "SP" },
-  { id: "RJ", label: "RJ" },
-  { id: "reforma", label: "Reforma" },
-  { id: "BR", label: "Federal" },
-  { id: "MG", label: "MG" },
-  { id: "PR", label: "PR" },
-];
+import { FISCAL_FILTERS, fiscalMatches, fmtDay, fmtTime, STATE_NAMES, type NewsItem } from "@/lib/radar";
 
 export const Route = createFileRoute("/tributario")({
   validateSearch: zodValidator(z.object({ f: fallback(z.string(), "todos").default("todos") })),
@@ -32,37 +22,41 @@ export const Route = createFileRoute("/tributario")({
   component: Fiscal,
 });
 
-function matches(n: NewsItem, f: string) {
-  if (n.category !== "tributario") return false;
-  if (f === "todos") return true;
-  if (f === "reforma") return n.tax === "IBS" || n.tax === "CBS" || /reforma/i.test(n.title);
-  return n.state === f;
-}
-
 function Fiscal() {
   const { f } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: news } = useSuspenseQuery(newsQuery);
   const { data: prefs } = useSuspenseQuery(prefsQuery);
-  const list = news.filter((n) => matches(n, f));
+  const fiscal = news.filter((n) => n.category === "tributario");
+  const list = news.filter((n) => fiscalMatches(n, f));
   const [lead, second, ...rest] = list;
   const now = new Date().toISOString();
   const last = news[0]?.published_at;
+  const count = (id: string) => (id === "todos" ? fiscal.length : fiscal.filter((n) => fiscalMatches(n, id)).length);
 
   return (
     <Shell title="Radar Fiscal" subtitle={fmtDay(now)}>
       <div className="border-b border-line md:border-0">
-        <div className="px-5 md:px-14 py-4 md:pt-10 flex gap-2.5 overflow-x-auto [scrollbar-width:none]">
-          {FILTERS.map((x) => (
-            <Chip key={x.id} active={f === x.id} onClick={() => navigate({ search: { f: x.id } })} className="md:h-9 h-11 md:text-[13px] text-[15px] px-5">
-              {x.label}
-            </Chip>
-          ))}
+        <div className="px-5 md:px-14 py-4 md:pt-10 flex gap-2.5 overflow-x-auto md:flex-wrap md:overflow-visible [scrollbar-width:none]">
+          {FISCAL_FILTERS.map((x) => {
+            const c = count(x.id);
+            return (
+              <Chip
+                key={x.id}
+                active={f === x.id}
+                onClick={() => navigate({ search: { f: x.id } })}
+                title={c === 0 ? "Sem notícia deste estado agora" : `${c} notícia(s)`}
+                className={`md:h-9 h-11 md:text-[13px] text-[15px] px-5 ${c === 0 && f !== x.id ? "opacity-45" : ""}`}
+              >
+                {x.label}
+              </Chip>
+            );
+          })}
         </div>
       </div>
 
       <div className="px-4 md:px-14 pt-5 md:pt-6 max-w-[1100px] space-y-5">
-        {!lead && <EmptyState title="Nenhuma notícia neste filtro" text="Tente outro estado ou volte para Todos." />}
+        {!lead && <EmptyState title="Nenhuma notícia neste filtro" text="Tente outro estado ou volte para Todos. A busca por todos os estados é renovada a cada atualização." />}
         {lead && (
           <article className="relative overflow-hidden bg-card border border-line border-l-4 border-l-bronze rounded-[14px] shadow-card p-5 md:p-10">
             <div className="flex items-center justify-between">
