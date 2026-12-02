@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { refreshNews } from "@/lib/radar.functions";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { Badge, Chip, EmptyState, Shell } from "@/components/radar/Shell";
@@ -27,6 +30,18 @@ function Fiscal() {
   const navigate = Route.useNavigate();
   const { data: news } = useSuspenseQuery(newsQuery);
   const { data: prefs } = useSuspenseQuery(prefsQuery);
+  const qc = useQueryClient();
+  const refresh = useServerFn(refreshNews);
+  const sync = useMutation({
+    mutationFn: () => refresh(),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: newsQuery.queryKey });
+      if (r.saved) toast.success(`${r.saved} notícia(s) nova(s) salva(s)`);
+      else if (r.errors[0] === "sem_creditos") toast.error("A busca de notícias está sem créditos no workspace. Recarregue os créditos e tente de novo.");
+      else toast(r.errors.length ? "Nada novo agora; algumas buscas falharam" : "Nenhuma notícia nova desde a última busca");
+    },
+    onError: () => toast.error("Não consegui atualizar agora. Tente de novo em instantes."),
+  });
   const fiscal = news.filter((n) => n.category === "tributario");
   const list = news.filter((n) => fiscalMatches(n, f));
   const [lead, second, ...rest] = list;
@@ -56,6 +71,12 @@ function Fiscal() {
       </div>
 
       <div className="px-4 md:px-14 pt-5 md:pt-6 max-w-[1100px] space-y-5">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[12px] text-muted-foreground">
+          <p className="min-w-0">{sync.isPending ? "Buscando notícias e normas recentes… pode levar alguns minutos." : "Atualiza sozinho a cada 6 horas."}</p>
+          <button type="button" disabled={sync.isPending} onClick={() => sync.mutate()} className="h-9 px-4 rounded-full bg-card border border-line text-bronze text-[13px] font-medium hover:border-bronze disabled:opacity-60 shrink-0">
+            {sync.isPending ? "Buscando…" : "Atualizar notícias"}
+          </button>
+        </div>
         {!lead && <EmptyState title="Nenhuma notícia neste filtro" text="Tente outro estado ou volte para Todos. A busca por todos os estados é renovada a cada atualização." />}
         {lead && (
           <article className="relative overflow-hidden bg-card border border-line border-l-4 border-l-bronze rounded-[14px] shadow-card p-5 md:p-10">

@@ -62,6 +62,8 @@ export async function collectNews(now = new Date()) {
       pages = (await search(q, limit)).filter((p) => !seen.has(p.url)).slice(0, MAX_PAGES - read);
     } catch (e) {
       errors.push(String(e));
+      // Out of workspace credits: every other search would fail the same way, so stop here.
+      if (String(e).includes("[402]")) { errors.unshift("sem_creditos"); break; }
       continue;
     }
     for (const p of pages) {
