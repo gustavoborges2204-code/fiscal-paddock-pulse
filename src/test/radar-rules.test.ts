@@ -51,12 +51,33 @@ describe("broadcast collection window", () => {
   });
 });
 
-import { isWantedRace } from "@/lib/radar";
+import { isWantedRace, MOTO1000_CHANNEL_ID } from "@/lib/radar";
 describe("isWantedRace", () => {
   it("keeps races", () => expect(isWantedRace("Fórmula 1", "GP do Catar: Corrida")).toBe(true));
   it("drops free practice", () => expect(isWantedRace("Fórmula 1", "GP do Catar: Treino Livre 2")).toBe(false));
   it("drops qualifying", () => expect(isWantedRace("Grande Prêmio", "F1 NO CATAR: ASSISTA À CLASSIFICAÇÃO")).toBe(false));
   it("drops motorcycle racing", () => expect(isWantedRace("Moto2", "GP de Valência — Corrida")).toBe(false));
+  it("keeps motorcycle races from the verified Moto1000 official channel", () => {
+    expect(isWantedRace("Moto1000 GP", "Motovelocidade — Corrida", { source: "youtube", channelId: MOTO1000_CHANNEL_ID })).toBe(true);
+  });
+  it("rejects motorcycle racing from any other channel even when the title mentions Moto1000", () => {
+    expect(isWantedRace("High Speed TV", "Moto1000 GP — Corrida", { source: "youtube", channelId: "UCope0uRUcNE-9nQhldi5hfA" })).toBe(false);
+  });
+  it("does not allow Moto1000 listings from Tomada de Tempo", () => {
+    expect(isWantedRace("Moto1000 GP", "Corrida", { source: "tomadadetempo", channelId: MOTO1000_CHANNEL_ID })).toBe(false);
+  });
+  it("still excludes practice and qualifying from Moto1000", () => {
+    const origin = { source: "youtube", channelId: MOTO1000_CHANNEL_ID };
+    expect(isWantedRace("Moto1000 GP", "Treino livre", origin)).toBe(false);
+    expect(isWantedRace("Moto1000 GP", "Classificação", origin)).toBe(false);
+    expect(isWantedRace("Moto1000 GP", "2026 Goiânia | SUPERPOLE MOTO1000GP", origin)).toBe(false);
+  });
+  it("keeps podcasts out of the race grid", () => expect(isWantedRace("RaceTV", "Racha em Interlagos-Podcast #58")).toBe(false));
+  it("only admits racing broadcasts from general sports channels", () => {
+    const origin = { source: "youtube", channelId: "UCv-Nx8pSfG_LxbViMz14RWQ" };
+    expect(isWantedRace("Jovem Pan Esportes", "F1 — GP de Abu Dhabi: Corrida", origin)).toBe(true);
+    expect(isWantedRace("Jovem Pan Esportes", "Flamengo x Palmeiras — Futebol ao vivo", origin)).toBe(false);
+  });
 });
 
 import { FISCAL_FILTERS, fiscalMatches, stateRotation, STATES, NATIONAL } from "@/lib/radar";

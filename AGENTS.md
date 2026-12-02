@@ -40,7 +40,7 @@ use the editor.
 - States list covers all 26 states + DF in `src/lib/radar.ts`. Why: user asked for every state.
 
 - News collector `src/lib/news.server.ts`: Firecrawl search for article pages + AI summary/date extraction, upsert by unique `url`; runs with the 6 h collect job. Items without a real publication date are skipped. Why: links must open the article itself and show its date.
-- Race grid keeps races only: `isWantedRace` drops practice, qualifying and motorcycle series, applied at collect and read. Why: user asked.
+- Race eligibility is shared by collection and reading in `isWantedRace`; motorcycle exceptions use the verified source channel ID, never a title match; general sports channels also require a racing title during collection. Why: avoid admitting another channel's motorcycle broadcasts or unrelated sports.
 - Fiscal coverage is state-wide: the Tributário filter row is `FISCAL_FILTERS` (Todos, Reforma, Federal + all 27 UFs, dimmed when empty) and the news collector searches a rotating batch of 9 states per run (`stateRotation` in `src/lib/radar.ts`), so every UF is searched within three 6 h runs. Why: user asked the fiscal area to reach every state.
 - Slow scheduled jobs answer the cron call at once (202) and finish via `runInBackground` (`src/lib/background.server.ts`, Worker `waitUntil` captured in `src/server.ts`). Both job routes (daily-digest, collect-races) reply 202 before any work, the due check included. Why: the scheduler hangs up after ~4-5 s and cancelled jobs mid-run.
 - News collector stops at the first Firecrawl 402 and reports `sem_creditos`. Why: out of credits, every further search fails the same way.

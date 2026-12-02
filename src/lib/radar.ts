@@ -129,10 +129,22 @@ export function categoryLabel(id: string) {
   return CATEGORIES.find((c) => c.id === id)?.label ?? id;
 }
 
-/** Races only: drops practice, qualifying and motorcycle series from the grid. */
-export function isWantedRace(series: string, title: string): boolean {
+export const MOTO1000_CHANNEL_ID = "UChE-xkHK4n0Sorm_L3acZCg";
+const GENERAL_SPORTS_CHANNEL_IDS = new Set([
+  "UCv-Nx8pSfG_LxbViMz14RWQ", "UC896QaWKoSGdZTmy9rHyU_g", "UCWeXgaH6wwyTRAkA3n6sRxg",
+  "UCf9WJPpsh5BHDY-OeISgIqA", "UCMcc9elPZGpg6eU4i3YaCpA", "UC3KHYFWeB0WimMBfm3NEahQ", "UCcndglQZmXnYjgE_Grqt5yg",
+]);
+
+/** Only the verified Moto1000 YouTube channel may supply motorcycle races. */
+export function isWantedRace(series: string, title: string, origin?: { source: string; channelId: string | null }): boolean {
   const t = `${series} ${title}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (/motogp|moto ?2|moto ?3|motoe|superbike|wsbk|motovelocidade|motocross|supercross|moto1000|\bmoto\b/.test(t)) return false;
-  if (/treino|classifica|qualify|quali\b|\bfp[1-3]\b|practice|shootout|warm.?up/.test(t)) return false;
+  if (/treino|classifica|qualify|quali\b|\bfp[1-3]\b|practice|shootout|superpole|warm.?up|podcast/.test(t)) return false;
+  if (/motogp|moto ?2|moto ?3|motoe|superbike|wsbk|motovelocidade|motocross|supercross|moto\s*1000|\bmoto\b|motociclismo|motorcycle/.test(t)) {
+    return origin?.source === "youtube" && origin.channelId === MOTO1000_CHANNEL_ID;
+  }
+  if (origin?.source === "youtube" && origin.channelId && GENERAL_SPORTS_CHANNEL_IDS.has(origin.channelId)) {
+    const headline = title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return /\bf[1-4]\b|formula|stock\s*car|nascar|copa\s*truck|porsche\s*(cup|copa)|endurance|tcr|turismo\s*nacional|automobilismo|indy|wec|imsa|iracing|f1bc|kart|gt[234]|super\s*formula|rally|rali|le\s*mans/.test(headline);
+  }
   return true;
 }

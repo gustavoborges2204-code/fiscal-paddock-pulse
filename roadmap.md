@@ -1,0 +1,3 @@
+- [x] Cadastrar e confirmar os canais enviados.
+- [x] Permitir motociclismo apenas do Moto1000 oficial, mantendo a exclusão de treinos e classificações.
+- [x] Verificar coleta, leitura na grade e testes (YouTube confirmado; Tomada de Tempo sem créditos).

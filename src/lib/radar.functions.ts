@@ -12,7 +12,12 @@ export const getRaces = createServerFn({ method: "GET" }).handler(async () => {
   const since = new Date(Date.now() - 3 * 3600_000).toISOString();
   const { data, error } = await supabaseAdmin.from("race_events").select("*").gte("starts_at", since).order("starts_at").limit(100);
   if (error) throw error;
-  return (data ?? []).filter((r) => isWantedRace(r.series, r.title));
+  const { data: sources, error: sourceError } = await supabaseAdmin.from("youtube_sources").select("name, channel_id");
+  if (sourceError) throw sourceError;
+  return (data ?? []).filter((r) => isWantedRace(r.series, r.title, {
+    source: r.source,
+    channelId: r.source === "youtube" ? sources?.find((s) => r.series === s.name && r.channel === `YouTube · ${s.name}`)?.channel_id ?? null : null,
+  }));
 });
 
 export const getPrefs = createServerFn({ method: "GET" }).handler(async () => {

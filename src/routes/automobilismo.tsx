@@ -86,7 +86,7 @@ function Paddock() {
           <p className="min-w-0">
             {sync.data
               ? `${sync.data.saved} transmissões atualizadas (YouTube: ${sync.data.youtube}, Tomada de Tempo: ${sync.data.tomadaDeTempo}).${sync.data.errors.length ? " Avisos: " + sync.data.errors.join("; ") : ""}`
-              : sync.isError ? "Não consegui atualizar agora. Tente de novo em instantes." : "Fontes: Grande Prêmio, Elleven TV, CRAV TV, F1BC Esports (YouTube) e Tomada de Tempo. Atualiza sozinho a cada 6 horas."}
+               : sync.isError ? "Não consegui atualizar agora. Tente de novo em instantes." : "Fontes: canais oficiais e esportivos no YouTube e Tomada de Tempo. Motociclismo: somente Moto1000 GP oficial. Atualiza sozinho a cada 6 horas."}
           </p>
           <button type="button" disabled={sync.isPending} onClick={() => sync.mutate()} className="h-9 px-4 rounded-full bg-card border border-line text-bronze text-[13px] font-medium hover:border-bronze disabled:opacity-60 shrink-0">
             {sync.isPending ? "Buscando…" : "Atualizar grade"}

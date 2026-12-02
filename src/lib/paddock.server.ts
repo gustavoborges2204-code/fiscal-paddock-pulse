@@ -35,6 +35,7 @@ export async function collectYoutube(now = new Date()): Promise<{ rows: Row[]; e
       for (const v of vids.items ?? []) {
         const start = v.liveStreamingDetails?.scheduledStartTime;
         if (!start || !inCollectWindow(start, now)) continue;
+        if (!isWantedRace(s.name, String(v.snippet?.title ?? ""), { source: "youtube", channelId })) continue;
         rows.push({
           series: s.name, title: String(v.snippet?.title ?? "Transmissão").slice(0, 200), modality: s.modality,
           starts_at: new Date(start).toISOString(), duration_minutes: 120, channel: `YouTube · ${s.name}`,
@@ -67,7 +68,7 @@ export async function collectTomadaDeTempo(now = new Date()): Promise<{ rows: Ro
   const j = (await r.json()) as { data?: { web?: { url: string; title?: string; markdown?: string }[] } };
   const pages = (j.data?.web ?? []).filter((p) => p.markdown && /programacao|onde-assistir|transmiss/.test(p.url));
   if (!pages.length) return { rows: [], errors: [] };
-  const text = pages.map((p) => `### ${p.title ?? ""} (${p.url})\n${cleanMd(p.markdown!).slice(0, 5000)}`).join("\n\n");
+  const text = pages.map((p) => `### ${p.title ?? ""} (${p.url})\n${cleanMd(p.markdown ?? "").slice(0, 5000)}`).join("\n\n");
   const prompt = `Hoje é ${now.toISOString()}. Extraia das páginas abaixo as transmissões de automobilismo com data e hora (horário de Brasília) e canal brasileiro (TV, streaming ou YouTube). Responda APENAS JSON: {"events":[{"series":"Stock Car","title":"Stock Car — Corrida em Interlagos","starts_at":"2026-11-29T14:00:00-03:00","duration_minutes":120,"channel":"Band / SporTV","modality":"real"|"virtual","url":"link da página"}]}. Não invente: ignore itens sem data e hora claras.\n\n${text}`;
   try {
     const res = await generateChatCompletion({ model: "google/gemini-3.8-flash", messages: [{ role: "user", content: prompt }] });
@@ -96,7 +97,7 @@ export async function collectTomadaDeTempo(now = new Date()): Promise<{ rows: Ro
 
 export async function collectRaces(now = new Date()) {
   const [a, b] = await Promise.all([collectYoutube(now), collectTomadaDeTempo(now)]);
-  const rows = [...new Map([...a.rows, ...b.rows].filter((r) => isWantedRace(r.series, r.title)).map((r) => [r.external_id, r])).values()];
+  const rows = [...new Map([...a.rows, ...b.rows.filter((r) => isWantedRace(r.series, r.title))].map((r) => [r.external_id, r])).values()];
   if (rows.length) {
     const { error } = await supabaseAdmin.from("race_events").upsert(rows, { onConflict: "external_id" });
     if (error) throw error;
