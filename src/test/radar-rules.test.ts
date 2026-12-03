@@ -118,3 +118,29 @@ describe("state coverage of the news collector", () => {
     expect(runs.flat().filter((s) => (STATES as readonly string[]).includes(s)).length).toBe(27);
   });
 });
+
+import { digestState, selectDigestWithFallback } from "@/lib/radar";
+describe("daily e-mail attempts", () => {
+  const at = (s: string) => new Date(s);
+  it("is due before 3 failures", () => expect(digestState("07:00", at("2026-12-03T10:01:00Z"), "2026-12-02", true, 2)).toBe("due"));
+  it("stops after 3 failures in the day", () => expect(digestState("07:00", at("2026-12-03T12:01:00Z"), "2026-12-02", true, 3)).toBe("exhausted"));
+  it("is not due once sent today", () => expect(digestState("07:00", at("2026-12-03T12:01:00Z"), "2026-12-03", true, 0)).toBe("not_due"));
+});
+describe("digest fallback", () => {
+  it("uses the newest items in the chosen themes when nothing matches the states", () => {
+    const news = [item({ id: "old", state: "SP", published_at: "2026-11-20T10:00:00Z" }), item({ id: "new", state: "RJ", published_at: "2026-11-29T10:00:00Z" }), item({ id: "eco", state: "RJ", category: "economia", published_at: "2026-11-30T10:00:00Z" })];
+    const r = selectDigestWithFallback(news, { states: ["AC"], categories: ["tributario"], daily_limit: 5 });
+    expect(r.fallback).toBe(true);
+    expect(r.items.map((n) => n.id)).toEqual(["new", "old"]);
+  });
+  it("keeps the normal selection when items match", () => {
+    expect(selectDigestWithFallback([item({ id: "a" })], { states: ["BR"], categories: ["tributario"], daily_limit: 5 }).fallback).toBe(false);
+  });
+});
+describe("race filter for shows", () => {
+  it("drops programmes and recaps", () => {
+    expect(isWantedRace("Stock Car", "Programa Stock Car na Pista #12")).toBe(false);
+    expect(isWantedRace("Copa Truck", "Melhores momentos da etapa de Goiânia")).toBe(false);
+    expect(isWantedRace("Stock Car", "Corrida 2 - Interlagos AO VIVO")).toBe(true);
+  });
+});

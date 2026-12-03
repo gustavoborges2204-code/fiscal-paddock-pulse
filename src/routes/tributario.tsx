@@ -36,8 +36,7 @@ function Fiscal() {
     mutationFn: () => refresh(),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: newsQuery.queryKey });
-      if (r.saved) toast.success(`${r.saved} notícia(s) nova(s) salva(s)`);
-      else if (r.errors[0] === "sem_creditos") toast.error("A busca de notícias está sem créditos no workspace. Recarregue os créditos e tente de novo.");
+      if (r.saved) toast.success(`${r.saved} notícia(s) nova(s) salva(s) via ${r.engine}`);
       else toast(r.errors.length ? "Nada novo agora; algumas buscas falharam" : "Nenhuma notícia nova desde a última busca");
     },
     onError: () => toast.error("Não consegui atualizar agora. Tente de novo em instantes."),

@@ -11,11 +11,14 @@ export const Route = createFileRoute("/api/public/jobs/collect-races")({
         const work = async () => {
           const { collectRaces } = await import("@/lib/paddock.server");
           const { collectNews } = await import("@/lib/news.server");
+          const { startJobRun } = await import("@/lib/jobs.server");
+          const finish = await startJobRun("collect");
           const [races, news] = await Promise.allSettled([collectRaces(), collectNews()]);
-          console.log("collect-races done", JSON.stringify({ races, news }).slice(0, 800));
+          const detail = { races: races.status === "fulfilled" ? races.value : String(races.reason), news: news.status === "fulfilled" ? news.value : String(news.reason) };
+          await finish(races.status === "fulfilled" && news.status === "fulfilled" ? "ok" : "erro", detail);
           return { races, news };
         };
-        // Firecrawl + Gemini take far longer than the scheduler waits; answer at once.
+        // Searches + AI take far longer than the scheduler waits; answer at once.
         if (runInBackground(work)) return Response.json({ accepted: true }, { status: 202 });
         return Response.json(await work());
       },

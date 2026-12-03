@@ -1,6 +1,6 @@
 import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { brtParts, categoryLabel, fmtDay, selectDigestItems, STATE_NAMES, type NewsItem, type Preferences } from "./radar";
+import { brtDayStartIso, brtParts, categoryLabel, fmtDay, MAX_DIGEST_ATTEMPTS, selectDigestWithFallback, STATE_NAMES, type NewsItem, type Preferences } from "./radar";
 
 export async function loadPrefs(): Promise<Preferences & { last_sent_on: string | null }> {
   const { data, error } = await supabaseAdmin.from("user_preferences").select("*").eq("id", 1).maybeSingle();
@@ -104,14 +104,31 @@ export async function sendGmail(to: string[], subject: string, html: string): Pr
   }
 }
 
+/** Failed daily attempts (automatic or manual resend) in the current Brasília day. */
+export async function countDailyFailures(now = new Date()): Promise<number> {
+  const { count } = await supabaseAdmin.from("email_sends").select("id", { count: "exact", head: true })
+    .in("kind", ["daily", "reenvio"]).in("status", ["erro", "falha_definitiva"]).gte("created_at", brtDayStartIso(now));
+  return count ?? 0;
+}
+
+/** Today's definitive failure, unless a later send succeeded. */
+export async function loadDigestAlert(now = new Date()) {
+  const { data } = await supabaseAdmin.from("email_sends").select("status, detail, created_at")
+    .in("kind", ["daily", "reenvio"]).gte("created_at", brtDayStartIso(now)).order("created_at", { ascending: false });
+  const rows = data ?? [];
+  const latest = rows[0];
+  if (!latest || latest.status === "enviado" || !rows.some((r) => r.status === "falha_definitiva")) return null;
+  return { detail: latest.detail ?? "Falha no envio", at: latest.created_at, attempts: rows.length };
+}
+
 /** Builds the digest for the saved preferences, sends it via Gmail and records the attempt. */
-export async function runDigest(kind: "test" | "daily", now = new Date()) {
+export async function runDigest(kind: "test" | "daily" | "reenvio", now = new Date()) {
   const prefs = await loadPrefs();
   const news = await loadNews();
-  const items = selectDigestItems(news, prefs);
+  const { items, fallback } = selectDigestWithFallback(news, prefs);
   const intro = await writeIntro(items);
   const html = renderDigestHtml(items, intro.text, now);
-  let status: "enviado" | "erro" | "sem_destinatarios" = "enviado";
+  let status: "enviado" | "erro" | "falha_definitiva" | "sem_destinatarios" = "enviado";
   let detail = `Enviado pelo Gmail para ${prefs.emails.length} destinatário(s).`;
   if (prefs.emails.length === 0) {
     status = "sem_destinatarios";
@@ -121,11 +138,12 @@ export async function runDigest(kind: "test" | "daily", now = new Date()) {
     try {
       await sendGmail(prefs.emails, subject, html);
     } catch (e) {
-      status = "erro";
       detail = e instanceof Error ? e.message : "Falha no envio";
+      status = kind === "daily" && (await countDailyFailures(now)) + 1 >= MAX_DIGEST_ATTEMPTS ? "falha_definitiva" : "erro";
     }
   }
-  await supabaseAdmin.from("email_sends").insert({ kind, recipients: prefs.emails, item_count: items.length, status, detail: `${detail} Resumo: ${intro.engine}.` });
-  if (kind === "daily" && status === "enviado") await supabaseAdmin.from("user_preferences").update({ last_sent_on: brtParts(now).date }).eq("id", 1);
-  return { html, itemCount: items.length, recipients: prefs.emails, status, detail, engine: intro.engine };
+  const note = `${detail}${fallback ? " Sem notícias novas nos filtros: usados os destaques mais recentes." : ""} Resumo: ${intro.engine}.`;
+  await supabaseAdmin.from("email_sends").insert({ kind, recipients: prefs.emails, item_count: items.length, status, detail: note });
+  if (kind !== "test" && status === "enviado") await supabaseAdmin.from("user_preferences").update({ last_sent_on: brtParts(now).date }).eq("id", 1);
+  return { html, itemCount: items.length, recipients: prefs.emails, status, detail, engine: intro.engine, fallback };
 }

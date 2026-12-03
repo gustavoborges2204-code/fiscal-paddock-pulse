@@ -22,6 +22,13 @@
       "when": 1796037768046,
       "tag": "0002_news_url_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796256703951,
+      "tag": "0003_job_runs_log",
+      "breakpoints": true
     }
   ]
 }

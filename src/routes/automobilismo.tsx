@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { refreshRaces } from "@/lib/radar.functions";
@@ -88,9 +88,12 @@ function Paddock() {
               ? `${sync.data.saved} transmissões atualizadas (YouTube: ${sync.data.youtube}, Tomada de Tempo: ${sync.data.tomadaDeTempo}).${sync.data.errors.length ? " Avisos: " + sync.data.errors.join("; ") : ""}`
                : sync.isError ? "Não consegui atualizar agora. Tente de novo em instantes." : "Fontes: canais oficiais e esportivos no YouTube e Tomada de Tempo. Motociclismo: somente Moto1000 GP oficial. Atualiza sozinho a cada 6 horas."}
           </p>
+          <div className="flex items-center gap-2 shrink-0">
+          <Link to="/canais" className="text-[13px] text-bronze hover:underline">Canais</Link>
           <button type="button" disabled={sync.isPending} onClick={() => sync.mutate()} className="h-9 px-4 rounded-full bg-card border border-line text-bronze text-[13px] font-medium hover:border-bronze disabled:opacity-60 shrink-0">
             {sync.isPending ? "Buscando…" : "Atualizar grade"}
           </button>
+          </div>
         </div>
         {!next && <EmptyState title="Nenhuma transmissão" text="Não há eventos programados neste filtro nos próximos dias." />}
         {next && (

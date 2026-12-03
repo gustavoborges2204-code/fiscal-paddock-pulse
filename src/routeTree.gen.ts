@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ArquivoRouteImport } from './routes/arquivo'
 import { Route as AutomobilismoRouteImport } from './routes/automobilismo'
+import { Route as CanaisRouteImport } from './routes/canais'
 import { Route as PreferenciasRouteImport } from './routes/preferencias'
 import { Route as TributarioRouteImport } from './routes/tributario'
 import { Route as ApiPublicJobsCollectRacesRouteImport } from './routes/api/public/jobs/collect-races'
@@ -30,6 +31,11 @@ const ArquivoRoute = ArquivoRouteImport.update({
 const AutomobilismoRoute = AutomobilismoRouteImport.update({
   id: '/automobilismo',
   path: '/automobilismo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CanaisRoute = CanaisRouteImport.update({
+  id: '/canais',
+  path: '/canais',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PreferenciasRoute = PreferenciasRouteImport.update({
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/arquivo': typeof ArquivoRoute
   '/automobilismo': typeof AutomobilismoRoute
+  '/canais': typeof CanaisRoute
   '/preferencias': typeof PreferenciasRoute
   '/tributario': typeof TributarioRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/arquivo': typeof ArquivoRoute
   '/automobilismo': typeof AutomobilismoRoute
+  '/canais': typeof CanaisRoute
   '/preferencias': typeof PreferenciasRoute
   '/tributario': typeof TributarioRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/arquivo': typeof ArquivoRoute
   '/automobilismo': typeof AutomobilismoRoute
+  '/canais': typeof CanaisRoute
   '/preferencias': typeof PreferenciasRoute
   '/tributario': typeof TributarioRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/'
     | '/arquivo'
     | '/automobilismo'
+    | '/canais'
     | '/preferencias'
     | '/tributario'
     | '/api/public/jobs/collect-races'
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/'
     | '/arquivo'
     | '/automobilismo'
+    | '/canais'
     | '/preferencias'
     | '/tributario'
     | '/api/public/jobs/collect-races'
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/'
     | '/arquivo'
     | '/automobilismo'
+    | '/canais'
     | '/preferencias'
     | '/tributario'
     | '/api/public/jobs/collect-races'
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ArquivoRoute: typeof ArquivoRoute
   AutomobilismoRoute: typeof AutomobilismoRoute
+  CanaisRoute: typeof CanaisRoute
   PreferenciasRoute: typeof PreferenciasRoute
   TributarioRoute: typeof TributarioRoute
   ApiPublicJobsCollectRacesRoute: typeof ApiPublicJobsCollectRacesRoute
@@ -144,6 +157,13 @@ declare module '@tanstack/react-router' {
       path: '/automobilismo'
       fullPath: '/automobilismo'
       preLoaderRoute: typeof AutomobilismoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/canais': {
+      id: '/canais'
+      path: '/canais'
+      fullPath: '/canais'
+      preLoaderRoute: typeof CanaisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/preferencias': {
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ArquivoRoute: ArquivoRoute,
   AutomobilismoRoute: AutomobilismoRoute,
+  CanaisRoute: CanaisRoute,
   PreferenciasRoute: PreferenciasRoute,
   TributarioRoute: TributarioRoute,
   ApiPublicJobsCollectRacesRoute: ApiPublicJobsCollectRacesRoute,

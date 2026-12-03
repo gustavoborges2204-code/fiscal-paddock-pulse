@@ -4,9 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { DigestAlert } from "@/components/radar/DigestAlert";
 import { Chip, Shell } from "@/components/radar/Shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { prefsQuery, sendsQuery } from "@/lib/queries";
+import { alertQuery, prefsQuery, sendsQuery } from "@/lib/queries";
 import { savePrefs, sendTestEmail } from "@/lib/radar.functions";
 import { CATEGORIES, DAILY_LIMITS, fmtDay, fmtTime, NATIONAL, SEND_HOURS, STATES, type Preferences } from "@/lib/radar";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,8 @@ export const Route = createFileRoute("/preferencias")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(prefsQuery), context.queryClient.ensureQueryData(sendsQuery)]),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(prefsQuery),
+      context.queryClient.ensureQueryData(alertQuery), context.queryClient.ensureQueryData(sendsQuery)]),
   component: PrefsPage,
 });
 
@@ -79,6 +81,7 @@ function PrefsPage() {
 
   return (
     <Shell title="Preferências e Notícias" subtitle="Radar Fiscal">
+      <DigestAlert />
       <div className="px-4 md:px-14 pt-6 md:pt-10 max-w-[1200px]">
         <div className="flex flex-wrap items-center gap-3 mb-6">
           <h1 className="font-display text-[30px] md:text-[34px] mr-auto">Preferências e Notícias</h1>
@@ -184,10 +187,10 @@ function PrefsPage() {
                 <ul className="mt-3 space-y-2.5">
                   {sends.map((s) => (
                     <li key={s.id} className="grid grid-cols-[10px_minmax(0,1fr)] gap-3 items-start text-[13px]">
-                      <span className={cn("w-2.5 h-2.5 rounded-full mt-1", s.status === "enviado" ? "bg-sage" : s.status === "erro" ? "bg-destructive" : "bg-bronze")} />
+                      <span className={cn("w-2.5 h-2.5 rounded-full mt-1", s.status === "enviado" ? "bg-sage" : s.status === "erro" || s.status === "falha_definitiva" ? "bg-destructive" : "bg-bronze")} />
                       <span>
-                        <b className="font-medium">{s.kind === "test" ? "Teste" : "Diário"}</b> · {fmtDay(s.created_at, { day: "numeric", month: "short" })} {fmtTime(s.created_at)} · {s.item_count} notícias ·{" "}
-                        <span className="text-muted-foreground">{s.status === "enviado" ? "enviado" : s.status === "erro" ? "falhou no envio" : s.status === "sem_destinatarios" ? "sem destinatários" : s.status === "aguardando_dominio" ? "montado, não enviado" : s.status}</span>
+                        <b className="font-medium">{s.kind === "test" ? "Teste" : s.kind === "reenvio" ? "Reenvio" : "Diário"}</b> · {fmtDay(s.created_at, { day: "numeric", month: "short" })} {fmtTime(s.created_at)} · {s.item_count} notícias ·{" "}
+                        <span className="text-muted-foreground">{s.status === "enviado" ? "enviado" : s.status === "erro" ? "falhou no envio" : s.status === "sem_destinatarios" ? "sem destinatários" : s.status === "falha_definitiva" ? "falha definitiva (3 tentativas)" : s.status === "aguardando_dominio" ? "montado, não enviado" : s.status}</span>
                       </span>
                     </li>
                   ))}

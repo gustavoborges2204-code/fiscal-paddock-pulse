@@ -23,8 +23,12 @@ export async function collectYoutube(now = new Date()): Promise<{ rows: Row[]; e
     try {
       let channelId = s.channel_id;
       if (!channelId) {
-        const found = await yt("search", { part: "snippet", type: "channel", q: s.search_query, maxResults: "1", regionCode: "BR" });
-        channelId = found.items?.[0]?.snippet?.channelId ?? found.items?.[0]?.id?.channelId ?? null;
+        const handle = s.search_query.trim().match(/@[\w.-]+/)?.[0];
+        if (handle) channelId = (await yt("channels", { part: "id", forHandle: handle })).items?.[0]?.id ?? null;
+        if (!channelId) {
+          const found = await yt("search", { part: "snippet", type: "channel", q: s.search_query, maxResults: "1", regionCode: "BR" });
+          channelId = found.items?.[0]?.snippet?.channelId ?? found.items?.[0]?.id?.channelId ?? null;
+        }
         if (!channelId) { errors.push(`${s.name}: canal não encontrado`); continue; }
         await supabaseAdmin.from("youtube_sources").update({ channel_id: channelId }).eq("id", s.id);
       }

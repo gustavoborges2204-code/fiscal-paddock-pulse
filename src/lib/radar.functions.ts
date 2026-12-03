@@ -12,9 +12,10 @@ export const getRaces = createServerFn({ method: "GET" }).handler(async () => {
   const since = new Date(Date.now() - 3 * 3600_000).toISOString();
   const { data, error } = await supabaseAdmin.from("race_events").select("*").gte("starts_at", since).order("starts_at").limit(100);
   if (error) throw error;
-  const { data: sources, error: sourceError } = await supabaseAdmin.from("youtube_sources").select("name, channel_id");
+  const { data: sources, error: sourceError } = await supabaseAdmin.from("youtube_sources").select("name, channel_id, active");
   if (sourceError) throw sourceError;
-  return (data ?? []).filter((r) => isWantedRace(r.series, r.title, {
+  const off = new Set((sources ?? []).filter((s) => !s.active).map((s) => `YouTube · ${s.name}`));
+  return (data ?? []).filter((r) => !(r.source === "youtube" && off.has(r.channel))).filter((r) => isWantedRace(r.series, r.title, {
     source: r.source,
     channelId: r.source === "youtube" ? sources?.find((s) => r.series === s.name && r.channel === `YouTube · ${s.name}`)?.channel_id ?? null : null,
   }));
@@ -65,3 +66,47 @@ export const refreshNews = createServerFn({ method: "POST" }).handler(async () =
   const { collectNews } = await import("./news.server");
   return collectNews();
 });
+
+export const getDigestAlert = createServerFn({ method: "GET" }).handler(async () => {
+  const { loadDigestAlert } = await import("./radar.server");
+  return loadDigestAlert();
+});
+
+export const resendDigest = createServerFn({ method: "POST" }).handler(async () => {
+  const { runDigest } = await import("./radar.server");
+  const r = await runDigest("reenvio");
+  return { status: r.status, detail: r.detail, itemCount: r.itemCount, recipients: r.recipients };
+});
+
+export const getSources = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("youtube_sources").select("id, name, search_query, modality, active, channel_id").order("name");
+  if (error) throw error;
+  return data ?? [];
+});
+
+const sourceSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(2).max(80),
+  search_query: z.string().trim().min(2).max(200),
+  modality: z.enum(["real", "virtual"]),
+  active: z.boolean(),
+});
+
+export const saveSource = createServerFn({ method: "POST" })
+  .inputValidator((d) => sourceSchema.parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { id, ...fields } = data;
+    if (!id) {
+      const { error } = await supabaseAdmin.from("youtube_sources").insert({ ...fields, channel_id: null });
+      if (error) throw error;
+      return { ok: true };
+    }
+    const { data: cur } = await supabaseAdmin.from("youtube_sources").select("search_query").eq("id", id).maybeSingle();
+    // A new channel link must be resolved again on the next collection.
+    const reset = cur && cur.search_query !== fields.search_query ? { channel_id: null } : {};
+    const { error } = await supabaseAdmin.from("youtube_sources").update({ ...fields, ...reset }).eq("id", id);
+    if (error) throw error;
+    return { ok: true };
+  });

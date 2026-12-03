@@ -86,6 +86,28 @@ export function brtParts(now: Date): { date: string; time: string } {
   return { date: `${p["year"]}-${p["month"]}-${p["day"]}`, time: `${p["hour"]}:${p["minute"]}` };
 }
 
+export const MAX_DIGEST_ATTEMPTS = 3;
+
+/** Daily e-mail state for this check: due, not due, or out of attempts (3 failures today). */
+export function digestState(sendTime: string, now: Date, lastSentOn: string | null, active: boolean, failuresToday: number): "due" | "not_due" | "exhausted" {
+  if (!isDigestDue(sendTime, now, lastSentOn, active)) return "not_due";
+  return failuresToday >= MAX_DIGEST_ATTEMPTS ? "exhausted" : "due";
+}
+
+/** Start of the current Brasília day as an ISO instant (Brazil has no daylight saving). */
+export function brtDayStartIso(now: Date): string {
+  return new Date(`${brtParts(now).date}T00:00:00-03:00`).toISOString();
+}
+
+/** Digest items; with nothing matching the preferences, falls back to the newest items in the chosen themes, then to the newest overall. */
+export function selectDigestWithFallback(news: NewsItem[], prefs: Pick<Preferences, "states" | "categories" | "daily_limit">): { items: NewsItem[]; fallback: boolean } {
+  const items = selectDigestItems(news, prefs);
+  if (items.length) return { items, fallback: false };
+  const newest = [...news].sort((a, b) => b.published_at.localeCompare(a.published_at));
+  const inThemes = newest.filter((n) => prefs.categories.includes(n.category));
+  return { items: (inThemes.length ? inThemes : newest).slice(0, prefs.daily_limit), fallback: true };
+}
+
 /** The daily e-mail is due once per Brasília day, from the chosen time onwards. */
 export function isDigestDue(sendTime: string, now: Date, lastSentOn: string | null, active: boolean): boolean {
   if (!active) return false;
@@ -139,6 +161,8 @@ const GENERAL_SPORTS_CHANNEL_IDS = new Set([
 export function isWantedRace(series: string, title: string, origin?: { source: string; channelId: string | null }): boolean {
   const t = `${series} ${title}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (/treino|classifica|qualify|quali\b|\bfp[1-3]\b|practice|shootout|superpole|warm.?up|podcast/.test(t)) return false;
+  // Shows, recaps and talk programmes are not race broadcasts.
+  if (/programa|talk ?show|bate.?papo|entrevista|resumo|melhores momentos|highlights|compacto|reprise|analise|debate|mesa redonda|pre.?(corrida|prova|race)|pos.?(corrida|prova|race)|bastidores|apresentacao|lancamento|shakedown|\btestes?\b|test day|react|noticias|jornal/.test(t)) return false;
   if (/motogp|moto ?2|moto ?3|motoe|superbike|wsbk|motovelocidade|motocross|supercross|moto\s*1000|\bmoto\b|motociclismo|motorcycle/.test(t)) {
     return origin?.source === "youtube" && origin.channelId === MOTO1000_CHANNEL_ID;
   }

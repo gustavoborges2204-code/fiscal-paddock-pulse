@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { DigestAlert } from "@/components/radar/DigestAlert";
 import { Badge, EmptyState, SectionTitle, Shell } from "@/components/radar/Shell";
 import { RaceRow } from "@/components/radar/RaceRow";
-import { newsQuery, prefsQuery, racesQuery } from "@/lib/queries";
+import { alertQuery, newsQuery, prefsQuery, racesQuery } from "@/lib/queries";
 import { fmtDay, fmtWeekday, selectDigestItems, STATE_NAMES } from "@/lib/radar";
 
 export const Route = createFileRoute("/")({
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/")({
       context.queryClient.ensureQueryData(newsQuery),
       context.queryClient.ensureQueryData(racesQuery),
       context.queryClient.ensureQueryData(prefsQuery),
+      context.queryClient.ensureQueryData(alertQuery),
     ]),
   component: Today,
 });
@@ -48,6 +50,7 @@ function Today() {
         </footer>
       }
     >
+      <DigestAlert />
       <div className="px-4 md:px-14 pt-6 md:pt-12 grid gap-6 md:gap-12 md:grid-cols-[minmax(0,1fr)_392px] max-w-[1400px]">
         <div className="space-y-6">
           {!lead ? (

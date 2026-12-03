@@ -24,6 +24,7 @@ export type Database = {
           recipients: string[]
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           detail?: string | null
@@ -44,6 +45,34 @@ export type Database = {
         }
         Relationships: []
       }
+      job_runs: {
+        Row: {
+          detail: Json | null
+          finished_at: string | null
+          id: string
+          job: string
+          started_at: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          detail?: Json | null
+          finished_at?: string | null
+          id?: string
+          job: string
+          started_at?: string
+          status?: string
+        }
+        Update: {
+          detail?: Json | null
+          finished_at?: string | null
+          id?: string
+          job?: string
+          started_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
       news_items: {
         Row: {
           bullets: string[]
@@ -60,6 +89,7 @@ export type Database = {
           title: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           bullets?: string[]
           category?: string
@@ -106,6 +136,7 @@ export type Database = {
           stream_url: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           channel: string
           created_at?: string
@@ -146,6 +177,7 @@ export type Database = {
           states: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           categories?: string[]
@@ -180,6 +212,7 @@ export type Database = {
           name: string
           search_query: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           channel_id?: string | null
