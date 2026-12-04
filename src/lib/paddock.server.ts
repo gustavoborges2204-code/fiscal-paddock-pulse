@@ -2,7 +2,7 @@ import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { inCollectWindow, isWantedRace } from "./radar";
 
-type Row = { series: string; title: string; modality: string; starts_at: string; duration_minutes: number; channel: string; stream_url: string | null; source: string; external_id: string };
+type Row = { series: string; title: string; modality: string; starts_at: string; duration_minutes: number; channel: string; stream_url: string | null; source: string; external_id: string; youtube_source_id?: string };
 const YT = "https://www.googleapis.com/youtube/v3";
 
 async function yt(path: string, params: Record<string, string>) {
@@ -43,7 +43,7 @@ export async function collectYoutube(now = new Date()): Promise<{ rows: Row[]; e
         rows.push({
           series: s.name, title: String(v.snippet?.title ?? "Transmissão").slice(0, 200), modality: s.modality,
           starts_at: new Date(start).toISOString(), duration_minutes: 120, channel: `YouTube · ${s.name}`,
-          stream_url: `https://www.youtube.com/watch?v=${v.id}`, source: "youtube", external_id: `yt:${v.id}`,
+          stream_url: `https://www.youtube.com/watch?v=${v.id}`, source: "youtube", youtube_source_id: s.id, external_id: `yt:${v.id}`,
         });
       }
     } catch (e) {
@@ -100,6 +100,10 @@ export async function collectTomadaDeTempo(now = new Date()): Promise<{ rows: Ro
 }
 
 export async function collectRaces(now = new Date()) {
+  const { acquireJobLease } = await import("./jobs.server");
+  const release = await acquireJobLease("race-collect");
+  if (!release) return { saved: 0, youtube: 0, tomadaDeTempo: 0, errors: ["Coleta já em andamento"] };
+  try {
   const [a, b] = await Promise.all([collectYoutube(now), collectTomadaDeTempo(now)]);
   const rows = [...new Map([...a.rows, ...b.rows.filter((r) => isWantedRace(r.series, r.title))].map((r) => [r.external_id, r])).values()];
   if (rows.length) {
@@ -107,4 +111,5 @@ export async function collectRaces(now = new Date()) {
     if (error) throw error;
   }
   return { saved: rows.length, youtube: a.rows.length, tomadaDeTempo: b.rows.length, errors: [...a.errors, ...b.errors] };
+  } finally { await release(); }
 }

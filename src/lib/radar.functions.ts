@@ -12,13 +12,14 @@ export const getRaces = createServerFn({ method: "GET" }).handler(async () => {
   const since = new Date(Date.now() - 3 * 3600_000).toISOString();
   const { data, error } = await supabaseAdmin.from("race_events").select("*").gte("starts_at", since).order("starts_at").limit(100);
   if (error) throw error;
-  const { data: sources, error: sourceError } = await supabaseAdmin.from("youtube_sources").select("name, channel_id, active");
+  const { data: sources, error: sourceError } = await supabaseAdmin.from("youtube_sources").select("id, name, channel_id, active");
   if (sourceError) throw sourceError;
-  const off = new Set((sources ?? []).filter((s) => !s.active).map((s) => `YouTube · ${s.name}`));
-  return (data ?? []).filter((r) => !(r.source === "youtube" && off.has(r.channel))).filter((r) => isWantedRace(r.series, r.title, {
-    source: r.source,
-    channelId: r.source === "youtube" ? sources?.find((s) => r.series === s.name && r.channel === `YouTube · ${s.name}`)?.channel_id ?? null : null,
-  }));
+  return (data ?? []).flatMap((r) => {
+    const source = r.source === "youtube" ? sources?.find((s) => s.id === r.youtube_source_id) : null;
+    if (r.source === "youtube" && !source?.active) return [];
+    if (!isWantedRace(r.series, r.title, { source: r.source, channelId: source?.channel_id ?? null })) return [];
+    return [{ ...r, channel: source ? `YouTube · ${source.name}` : r.channel, series: source?.name ?? r.series }];
+  });
 });
 
 export const getPrefs = createServerFn({ method: "GET" }).handler(async () => {

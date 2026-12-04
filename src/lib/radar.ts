@@ -99,13 +99,16 @@ export function brtDayStartIso(now: Date): string {
   return new Date(`${brtParts(now).date}T00:00:00-03:00`).toISOString();
 }
 
-/** Digest items; with nothing matching the preferences, falls back to the newest items in the chosen themes, then to the newest overall. */
-export function selectDigestWithFallback(news: NewsItem[], prefs: Pick<Preferences, "states" | "categories" | "daily_limit">): { items: NewsItem[]; fallback: boolean } {
-  const items = selectDigestItems(news, prefs);
-  if (items.length) return { items, fallback: false };
-  const newest = [...news].sort((a, b) => b.published_at.localeCompare(a.published_at));
-  const inThemes = newest.filter((n) => prefs.categories.includes(n.category));
-  return { items: (inThemes.length ? inThemes : newest).slice(0, prefs.daily_limit), fallback: true };
+/** Never relax saved states/themes. Prefer today's matching news, otherwise recent matching highlights. */
+export function selectDigestWithFallback(news: NewsItem[], prefs: Pick<Preferences, "states" | "categories" | "daily_limit">, now = new Date()): { items: NewsItem[]; fallback: boolean } {
+  const recent = news.filter((n) => {
+    const date = new Date(n.published_at).getTime();
+    return date <= now.getTime() && date >= now.getTime() - 14 * 864e5;
+  });
+  const day = brtParts(now).date;
+  const today = recent.filter((n) => brtParts(new Date(n.published_at)).date === day);
+  const items = selectDigestItems(today, prefs);
+  return items.length ? { items, fallback: false } : { items: selectDigestItems(recent, prefs), fallback: true };
 }
 
 /** The daily e-mail is due once per Brasília day, from the chosen time onwards. */
@@ -152,11 +155,6 @@ export function categoryLabel(id: string) {
 }
 
 export const MOTO1000_CHANNEL_ID = "UChE-xkHK4n0Sorm_L3acZCg";
-const GENERAL_SPORTS_CHANNEL_IDS = new Set([
-  "UCv-Nx8pSfG_LxbViMz14RWQ", "UC896QaWKoSGdZTmy9rHyU_g", "UCWeXgaH6wwyTRAkA3n6sRxg",
-  "UCf9WJPpsh5BHDY-OeISgIqA", "UCMcc9elPZGpg6eU4i3YaCpA", "UC3KHYFWeB0WimMBfm3NEahQ", "UCcndglQZmXnYjgE_Grqt5yg",
-]);
-
 /** Only the verified Moto1000 YouTube channel may supply motorcycle races. */
 export function isWantedRace(series: string, title: string, origin?: { source: string; channelId: string | null }): boolean {
   const t = `${series} ${title}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -166,9 +164,7 @@ export function isWantedRace(series: string, title: string, origin?: { source: s
   if (/motogp|moto ?2|moto ?3|motoe|superbike|wsbk|motovelocidade|motocross|supercross|moto\s*1000|\bmoto\b|motociclismo|motorcycle/.test(t)) {
     return origin?.source === "youtube" && origin.channelId === MOTO1000_CHANNEL_ID;
   }
-  if (origin?.source === "youtube" && origin.channelId && GENERAL_SPORTS_CHANNEL_IDS.has(origin.channelId)) {
-    const headline = title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    return /\bf[1-4]\b|formula|stock\s*car|nascar|copa\s*truck|porsche\s*(cup|copa)|endurance|tcr|turismo\s*nacional|automobilismo|indy|wec|imsa|iracing|f1bc|kart|gt[234]|super\s*formula|rally|rali|le\s*mans/.test(headline);
-  }
-  return true;
+  // Positive race signal is required on every source, not just general sports channels.
+  const headline = title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /\bcorridas?\b|\brace\b|racing|\betapa\b|\bgp\b|grand prix|\beprix\b|e-prix|\bprova\b|24\s*h|6\s*h|1000\s*(km|milhas)|500\s*milhas/.test(headline);
 }

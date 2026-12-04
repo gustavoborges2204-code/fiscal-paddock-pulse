@@ -29,6 +29,20 @@
       "when": 1796256703951,
       "tag": "0003_job_runs_log",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796380856400,
+      "tag": "0004_background_job_leases",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796380879089,
+      "tag": "0005_race_source_reference",
+      "breakpoints": true
     }
   ]
 }

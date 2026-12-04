@@ -5,5 +5,5 @@ export const newsQuery = queryOptions({ queryKey: ["news"], queryFn: () => getNe
 export const racesQuery = queryOptions({ queryKey: ["races"], queryFn: () => getRaces(), staleTime: 60_000 });
 export const prefsQuery = queryOptions({ queryKey: ["prefs"], queryFn: () => getPrefs() });
 export const sendsQuery = queryOptions({ queryKey: ["sends"], queryFn: () => getSends() });
-export const alertQuery = queryOptions({ queryKey: ["digest-alert"], queryFn: () => getDigestAlert() });
+export const alertQuery = queryOptions({ queryKey: ["digest-alert"], queryFn: () => getDigestAlert(), refetchInterval: 60_000 });
 export const sourcesQuery = queryOptions({ queryKey: ["sources"], queryFn: () => getSources() });

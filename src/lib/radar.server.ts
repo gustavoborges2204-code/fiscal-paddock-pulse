@@ -1,3 +1,4 @@
+import { plainText } from "./official-news";
 import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { brtDayStartIso, brtParts, categoryLabel, fmtDay, MAX_DIGEST_ATTEMPTS, selectDigestWithFallback, STATE_NAMES, type NewsItem, type Preferences } from "./radar";
@@ -11,7 +12,7 @@ export async function loadPrefs(): Promise<Preferences & { last_sent_on: string 
 export async function loadNews(limit = 100): Promise<NewsItem[]> {
   const { data, error } = await supabaseAdmin.from("news_items").select("*").order("published_at", { ascending: false }).limit(limit);
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map((item) => ({ ...item, title: plainText(item.title), summary: plainText(item.summary), bullets: item.bullets.map(plainText) }));
 }
 
 const PROMPT = (items: NewsItem[]) =>
@@ -20,14 +21,14 @@ const PROMPT = (items: NewsItem[]) =>
     .join("\n")}`;
 
 /** Gemini writes the opening paragraph: user's own GEMINI_API_KEY first, then Lovable AI (Gemini), then a plain fallback. */
-export async function writeIntro(items: NewsItem[]): Promise<{ text: string; engine: string }> {
+export async function writeIntro(items: NewsItem[], allowGateway = false): Promise<{ text: string; engine: string }> {
   if (items.length === 0) return { text: "Nenhuma novidade nos temas e estados que você acompanha hoje.", engine: "nenhum" };
   const key = process.env["GEMINI_API_KEY"];
   if (key) {
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT(items) }] }] }),
       });
       if (r.ok) {
@@ -39,7 +40,7 @@ export async function writeIntro(items: NewsItem[]): Promise<{ text: string; eng
       console.error("Gemini key call error", e);
     }
   }
-  try {
+  if (allowGateway) try {
     const res = await generateChatCompletion({
       model: "google/gemini-3.8-flash",
       messages: [{ role: "user", content: PROMPT(items) }],
@@ -50,10 +51,10 @@ export async function writeIntro(items: NewsItem[]): Promise<{ text: string; eng
   } catch (e) {
     console.error("Gateway Gemini error", e);
   }
-  return { text: `Hoje são ${items.length} destaques nos temas que você acompanha. Comece por: ${items[0]!.title}.`, engine: "resumo automático" };
+  return { text: `Hoje são ${items.length} destaques nos temas que você acompanha. Comece por: ${items[0]?.title ?? "os destaques abaixo"}.`, engine: "resumo automático" };
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
 export function renderDigestHtml(items: NewsItem[], intro: string, now: Date): string {
   const serif = "Newsreader,Georgia,'Times New Roman',serif";
@@ -92,58 +93,83 @@ export async function sendGmail(to: string[], subject: string, html: string): Pr
   const raw = b64(
     [`To: ${to.join(", ")}`, `Subject: ${hdr(subject)}`, "MIME-Version: 1.0", 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64(html).replace(/.{76}/g, "$&\r\n")].join("\r\n"),
   ).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const r = await fetch(`${GMAIL_URL}/users/me/messages/send`, {
+  let r: Response;
+  try { r = await fetch(`${GMAIL_URL}/users/me/messages/send`, {
     method: "POST",
     headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gmailKey, "Content-Type": "application/json" },
     body: JSON.stringify({ raw }),
-  });
+  }); } catch { throw new Error("Gmail: resultado incerto após perda de conexão; confira os enviados antes de reenviar."); }
   if (!r.ok) {
     const body = await r.text();
     console.error(`Gmail send failed [${r.status}]: ${body}`);
-    throw new Error(`Gmail recusou o envio (${r.status})`);
+    throw new Error(r.status >= 500 ? `Gmail: resultado incerto (${r.status}); confira os enviados antes de reenviar.` : `Gmail recusou o envio (${r.status}): ${body.slice(0, 500)}`);
   }
 }
 
 /** Failed daily attempts (automatic or manual resend) in the current Brasília day. */
 export async function countDailyFailures(now = new Date()): Promise<number> {
-  const { count } = await supabaseAdmin.from("email_sends").select("id", { count: "exact", head: true })
-    .in("kind", ["daily", "reenvio"]).in("status", ["erro", "falha_definitiva"]).gte("created_at", brtDayStartIso(now));
+  const { count, error } = await supabaseAdmin.from("email_sends").select("id", { count: "exact", head: true })
+    .in("kind", ["daily", "reenvio"]).gte("created_at", brtDayStartIso(now));
+  if (error) throw error;
   return count ?? 0;
 }
 
-/** Today's definitive failure, unless a later send succeeded. */
+/** Definitive or interrupted delivery remains visible until a later daily resend succeeds. */
 export async function loadDigestAlert(now = new Date()) {
-  const { data } = await supabaseAdmin.from("email_sends").select("status, detail, created_at")
+  const { data, error } = await supabaseAdmin.from("email_sends").select("status, detail, created_at")
     .in("kind", ["daily", "reenvio"]).gte("created_at", brtDayStartIso(now)).order("created_at", { ascending: false });
+  if (error) throw error;
   const rows = data ?? [];
   const latest = rows[0];
-  if (!latest || latest.status === "enviado" || !rows.some((r) => r.status === "falha_definitiva")) return null;
-  return { detail: latest.detail ?? "Falha no envio", at: latest.created_at, attempts: rows.length };
+  if (!latest || latest.status === "enviado") return null;
+  const interrupted = latest.status === "processando" && now.getTime() - new Date(latest.created_at).getTime() > 20 * 60_000;
+  const unknown = latest.status === "resultado_incerto";
+  if (!interrupted && !unknown && !rows.some((r) => r.status === "falha_definitiva")) return null;
+  return { detail: interrupted ? "Execução interrompida; confira o Gmail antes de reenviar para evitar duplicidade." : latest.detail ?? "Falha no envio", at: latest.created_at, attempts: rows.length };
 }
 
-/** Builds the digest for the saved preferences, sends it via Gmail and records the attempt. */
+/** Reserves an attempt before generation, so even preparation failures count toward the daily cap. */
 export async function runDigest(kind: "test" | "daily" | "reenvio", now = new Date()) {
-  const prefs = await loadPrefs();
-  const news = await loadNews();
-  const { items, fallback } = selectDigestWithFallback(news, prefs);
-  const intro = await writeIntro(items);
-  const html = renderDigestHtml(items, intro.text, now);
-  let status: "enviado" | "erro" | "falha_definitiva" | "sem_destinatarios" = "enviado";
-  let detail = `Enviado pelo Gmail para ${prefs.emails.length} destinatário(s).`;
-  if (prefs.emails.length === 0) {
-    status = "sem_destinatarios";
-    detail = "Nenhum destinatário cadastrado.";
-  } else {
-    const subject = `${kind === "test" ? "[Teste] " : ""}Radar & Paddock — briefing de ${fmtDay(now.toISOString(), { day: "numeric", month: "long" })}`;
+  const { acquireJobLease } = await import("./jobs.server");
+  const release = await acquireJobLease("digest-send");
+  const empty = { html: "", itemCount: 0, recipients: [] as string[], detail: "Envio já em andamento", engine: "nenhum", fallback: false };
+  if (!release) return { ...empty, status: "em_andamento" };
+  try {
+    const prefs = await loadPrefs();
+    if (kind === "daily") {
+      if (prefs.last_sent_on === brtParts(now).date || !prefs.active) return { ...empty, status: "ignorado", detail: "Briefing já enviado ou alerta pausado" };
+      const { data: pending, error: pendingError } = await supabaseAdmin.from("email_sends").select("id")
+        .in("kind", ["daily", "reenvio"]).in("status", ["processando", "resultado_incerto"]).gte("created_at", brtDayStartIso(now)).limit(1);
+      if (pendingError) throw pendingError;
+      if (pending?.length) return { ...empty, status: "resultado_incerto", detail: "Uma tentativa anterior pode ter sido enviada; confira o Gmail e use o reenvio manual." };
+      if (await countDailyFailures(now) >= MAX_DIGEST_ATTEMPTS) return { ...empty, status: "falha_definitiva", detail: "Limite de 3 tentativas automáticas atingido" };
+    }
+    const attempt = kind === "test" ? 1 : (await countDailyFailures(now)) + 1;
+    const { data: reserved, error: reserveError } = await supabaseAdmin.from("email_sends").insert({ kind, recipients: prefs.emails, item_count: 0, status: "processando", detail: `Tentativa ${attempt}: preparando briefing.` }).select("id").single();
+    if (reserveError || !reserved) throw reserveError ?? new Error("Não foi possível registrar a tentativa");
+    let html = "", engine = "nenhum", itemCount = 0, fallback = false;
+    let status = "enviado", detail = `Enviado pelo Gmail para ${prefs.emails.length} destinatário(s).`;
     try {
+      const news = await loadNews(200);
+      const selection = selectDigestWithFallback(news, prefs, now);
+      itemCount = selection.items.length;
+      fallback = selection.fallback;
+      const intro = await writeIntro(selection.items, kind === "test");
+      engine = intro.engine;
+      html = renderDigestHtml(selection.items, `${fallback ? "Sem novidades hoje; confira os destaques recentes ainda disponíveis. " : ""}${intro.text}`, now);
+      if (!prefs.emails.length) throw new Error("Nenhum destinatário cadastrado");
+      const subject = `${kind === "test" ? "[Teste] " : ""}Radar & Paddock — briefing de ${fmtDay(now.toISOString(), { day: "numeric", month: "long" })}`;
       await sendGmail(prefs.emails, subject, html);
     } catch (e) {
-      detail = e instanceof Error ? e.message : "Falha no envio";
-      status = kind === "daily" && (await countDailyFailures(now)) + 1 >= MAX_DIGEST_ATTEMPTS ? "falha_definitiva" : "erro";
+      detail = e instanceof Error ? e.message : "Falha ao preparar ou enviar o briefing";
+      status = detail.includes("resultado incerto") ? "resultado_incerto" : kind !== "test" && attempt >= MAX_DIGEST_ATTEMPTS ? "falha_definitiva" : "erro";
     }
-  }
-  const note = `${detail}${fallback ? " Sem notícias novas nos filtros: usados os destaques mais recentes." : ""} Resumo: ${intro.engine}.`;
-  await supabaseAdmin.from("email_sends").insert({ kind, recipients: prefs.emails, item_count: items.length, status, detail: note });
-  if (kind !== "test" && status === "enviado") await supabaseAdmin.from("user_preferences").update({ last_sent_on: brtParts(now).date }).eq("id", 1);
-  return { html, itemCount: items.length, recipients: prefs.emails, status, detail, engine: intro.engine, fallback };
+    const { error: recordError } = await supabaseAdmin.from("email_sends").update({ item_count: itemCount, status, detail: `Tentativa ${attempt}: ${detail} Resumo: ${engine}.${fallback ? " Destaques recentes (sem novidades hoje)." : ""}` }).eq("id", reserved.id);
+    if (recordError) throw recordError;
+    if (kind !== "test" && status === "enviado") {
+      const { error: prefsError } = await supabaseAdmin.from("user_preferences").update({ last_sent_on: brtParts(now).date }).eq("id", 1);
+      if (prefsError) throw prefsError;
+    }
+    return { html, itemCount, recipients: prefs.emails, status, detail, engine, fallback };
+  } finally { await release(); }
 }

@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { Shell } from "@/components/radar/Shell";
 import { racesQuery, sourcesQuery } from "@/lib/queries";
 import { saveSource } from "@/lib/radar.functions";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Pencil, X } from "lucide-react";
 
 export const Route = createFileRoute("/canais")({
   head: () => ({
@@ -48,9 +50,9 @@ function SourceForm({ initial, onDone }: { initial: Draft; onDone?: () => void }
         <option value="real">Real</option>
         <option value="virtual">Virtual</option>
       </select>
-      <button type="submit" disabled={save.isPending} className="h-10 px-5 rounded-full bg-bronze text-white text-[13px] font-medium disabled:opacity-60">
+      <Button type="submit" disabled={save.isPending} className="h-10 px-5 rounded-full bg-bronze text-primary-foreground text-[13px] font-medium disabled:opacity-60">
         {save.isPending ? "Salvando…" : initial.id ? "Salvar" : "Adicionar"}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -81,35 +83,28 @@ function Channels() {
           <Link to="/automobilismo" search={{ tipo: "todas" }} className="text-[13px] text-bronze hover:underline shrink-0">Voltar à grade</Link>
         </div>
 
-        <section className="bg-card border border-line rounded-[14px] shadow-card p-5">
+        <section className="border-y border-line py-5">
           <p className="text-[12px] text-muted-foreground mb-3">Adicionar canal</p>
           <SourceForm key={sources.length} initial={{ name: "", search_query: "", modality: "real", active: true }} />
         </section>
 
         <ul className="space-y-3">
           {sources.map((s) => (
-            <li key={s.id} className={cn("bg-card border border-line rounded-[14px] p-4 md:p-5", !s.active && "opacity-60")}>
+            <li key={s.id} className="bg-card border border-line rounded-[14px] p-4 md:p-5">
               {editing === s.id ? (
-                <SourceForm initial={{ id: s.id, name: s.name, search_query: s.search_query, modality: s.modality === "virtual" ? "virtual" : "real", active: s.active }} onDone={() => setEditing(null)} />
+                <div className="space-y-2"><Button variant="ghost" size="icon" aria-label="Cancelar edição" title="Cancelar edição" onClick={() => setEditing(null)}><X /></Button>
+                <SourceForm initial={{ id: s.id, name: s.name, search_query: s.search_query, modality: s.modality === "virtual" ? "virtual" : "real", active: s.active }} onDone={() => setEditing(null)} /></div>
               ) : (
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center">
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] items-center">
                   <div className="min-w-0">
                     <p className="font-display text-[19px] truncate">{s.name}</p>
                     <p className="text-[12px] text-muted-foreground truncate">{s.search_query} · {s.modality === "virtual" ? "Virtual" : "Real"}{s.channel_id ? "" : " · canal ainda não localizado"}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <button type="button" onClick={() => setEditing(s.id)} className="h-9 px-4 rounded-full border border-line text-[13px] hover:border-bronze">Editar</button>
-                    <button
-                      type="button"
-                      aria-pressed={s.active}
-                      aria-label={`${s.active ? "Desativar" : "Ativar"} ${s.name}`}
-                      disabled={toggle.isPending}
-                      onClick={() => toggle.mutate({ id: s.id, name: s.name, search_query: s.search_query, modality: s.modality === "virtual" ? "virtual" : "real", active: s.active })}
-                      className="h-9 px-4 rounded-full border border-line text-[13px] inline-flex items-center gap-2"
-                    >
-                      <span className={cn("w-2.5 h-2.5 rounded-full", s.active ? "bg-sage" : "bg-muted-foreground/40")} />
-                      {s.active ? "Ativo" : "Desativado"}
-                    </button>
+                    <Button type="button" variant="outline" size="icon" title="Editar canal" aria-label={`Editar ${s.name}`} onClick={() => setEditing(s.id)} className="rounded-full"><Pencil /></Button>
+                    <span className="text-[13px] text-muted-foreground">{s.active ? "Ativo" : "Desativado"}</span>
+                    <Switch checked={s.active} aria-label={`Ativar ${s.name}`} disabled={toggle.isPending}
+                      onCheckedChange={() => toggle.mutate({ id: s.id, name: s.name, search_query: s.search_query, modality: s.modality === "virtual" ? "virtual" : "real", active: s.active })} />
                   </div>
                 </div>
               )}

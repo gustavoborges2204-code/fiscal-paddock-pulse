@@ -45,6 +45,31 @@ export type Database = {
         }
         Relationships: []
       }
+      job_leases: {
+        Row: {
+          expires_at: string | null
+          job: string
+          pause_reason: string | null
+          paused_until: string | null
+          token: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string | null
+          job: string
+          pause_reason?: string | null
+          paused_until?: string | null
+          token?: string | null
+        }
+        Update: {
+          expires_at?: string | null
+          job?: string
+          pause_reason?: string | null
+          paused_until?: string | null
+          token?: string | null
+        }
+        Relationships: []
+      }
       job_runs: {
         Row: {
           detail: Json | null
@@ -135,6 +160,7 @@ export type Database = {
           starts_at: string
           stream_url: string | null
           title: string
+          youtube_source_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -149,6 +175,7 @@ export type Database = {
           starts_at: string
           stream_url?: string | null
           title: string
+          youtube_source_id?: string | null
         }
         Update: {
           channel?: string
@@ -162,8 +189,17 @@ export type Database = {
           starts_at?: string
           stream_url?: string | null
           title?: string
+          youtube_source_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "race_events_youtube_source_id_fkey"
+            columns: ["youtube_source_id"]
+            isOneToOne: false
+            referencedRelation: "youtube_sources"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_preferences: {
         Row: {
@@ -238,7 +274,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      acquire_job_lease: {
+        Args: { p_job: string; p_token: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

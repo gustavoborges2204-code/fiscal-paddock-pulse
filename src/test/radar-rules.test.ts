@@ -127,14 +127,14 @@ describe("daily e-mail attempts", () => {
   it("is not due once sent today", () => expect(digestState("07:00", at("2026-12-03T12:01:00Z"), "2026-12-03", true, 0)).toBe("not_due"));
 });
 describe("digest fallback", () => {
-  it("uses the newest items in the chosen themes when nothing matches the states", () => {
+  it("uses the newest items in the chosen themes when nothing was published today", () => {
     const news = [item({ id: "old", state: "SP", published_at: "2026-11-20T10:00:00Z" }), item({ id: "new", state: "RJ", published_at: "2026-11-29T10:00:00Z" }), item({ id: "eco", state: "RJ", category: "economia", published_at: "2026-11-30T10:00:00Z" })];
-    const r = selectDigestWithFallback(news, { states: ["AC"], categories: ["tributario"], daily_limit: 5 });
+    const r = selectDigestWithFallback(news, { states: ["SP", "RJ"], categories: ["tributario"], daily_limit: 5 }, new Date("2026-11-30T10:00:00Z"));
     expect(r.fallback).toBe(true);
     expect(r.items.map((n) => n.id)).toEqual(["new", "old"]);
   });
   it("keeps the normal selection when items match", () => {
-    expect(selectDigestWithFallback([item({ id: "a" })], { states: ["BR"], categories: ["tributario"], daily_limit: 5 }).fallback).toBe(false);
+    expect(selectDigestWithFallback([item({ id: "a" })], { states: ["BR"], categories: ["tributario"], daily_limit: 5 }, new Date("2026-11-27T12:00:00Z")).fallback).toBe(false);
   });
 });
 describe("race filter for shows", () => {
@@ -142,5 +142,19 @@ describe("race filter for shows", () => {
     expect(isWantedRace("Stock Car", "Programa Stock Car na Pista #12")).toBe(false);
     expect(isWantedRace("Copa Truck", "Melhores momentos da etapa de Goiânia")).toBe(false);
     expect(isWantedRace("Stock Car", "Corrida 2 - Interlagos AO VIVO")).toBe(true);
+  });
+});
+
+describe("strict race eligibility", () => {
+  it("requires a positive racing session in every title", () => {
+    expect(isWantedRace("Stock Car", "AO VIVO — Entrega de prêmios")).toBe(false);
+    expect(isWantedRace("RaceTV", "Futebol ao vivo")).toBe(false);
+    expect(isWantedRace("RaceTV", "Stock Car — Etapa Interlagos ao vivo")).toBe(true);
+  });
+});
+describe("digest geographic fallback", () => {
+  it("does not send a different state's news when no matching highlight exists", () => {
+    const r = selectDigestWithFallback([item({ state: "SP" })], { states: ["AC"], categories: ["tributario"], daily_limit: 5 }, new Date("2026-11-27T12:00:00Z"));
+    expect(r.items).toHaveLength(0);
   });
 });
