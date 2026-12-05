@@ -8,7 +8,7 @@ const YT = "https://www.googleapis.com/youtube/v3";
 async function yt(path: string, params: Record<string, string>) {
   const key = process.env["YOUTUBE_API_KEY"];
   if (!key) throw new Error("YOUTUBE_API_KEY não configurada");
-  const r = await fetch(`${YT}/${path}?${new URLSearchParams({ ...params, key })}`);
+  const r = await fetch(`${YT}/${path}?${new URLSearchParams({ ...params, key })}`, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`YouTube ${path} [${r.status}]: ${await r.text()}`);
   return r.json() as Promise<{ items?: any[] }>;
 }
@@ -67,7 +67,8 @@ export async function collectTomadaDeTempo(now = new Date()): Promise<{ rows: Ro
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${lk}`, "X-Connection-Api-Key": fk },
     body: JSON.stringify({ query: "site:tomadadetempo.com.br programação horários onde assistir transmissão", limit: 5, tbs: "qdr:w", lang: "pt", country: "br", scrapeOptions: { formats: ["markdown"], onlyMainContent: true } }),
-  });
+    signal: AbortSignal.timeout(15000),
+  }).catch(() => new Response("tempo esgotado", { status: 504 }));
   if (!r.ok) return { rows: [], errors: [`Tomada de Tempo [${r.status}]: ${(await r.text()).slice(0, 160)}`] };
   const j = (await r.json()) as { data?: { web?: { url: string; title?: string; markdown?: string }[] } };
   const pages = (j.data?.web ?? []).filter((p) => p.markdown && /programacao|onde-assistir|transmiss/.test(p.url));

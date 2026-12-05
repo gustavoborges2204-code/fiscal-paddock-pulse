@@ -23,20 +23,23 @@ const PROMPT = (items: NewsItem[]) =>
 /** Gemini writes the opening paragraph: user's own GEMINI_API_KEY first, then Lovable AI (Gemini), then a plain fallback. */
 export async function writeIntro(items: NewsItem[], allowGateway = false): Promise<{ text: string; engine: string }> {
   if (items.length === 0) return { text: "Nenhuma novidade nos temas e estados que você acompanha hoje.", engine: "nenhum" };
-  const key = process.env["GEMINI_API_KEY"];
+  const key = process.env["GEMINI_API_KEY"]?.trim();
+  let geminiIssue = key ? "" : " (sem chave Gemini)";
   if (key) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT(items) }] }] }),
+        body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT(items) }] }], generationConfig: { thinkingConfig: { thinkingBudget: 0 } } }),
+        signal: AbortSignal.timeout(12000),
       });
       if (r.ok) {
         const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
         const t = j.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
         if (t) return { text: t, engine: "Gemini (sua chave)" };
-      } else console.error("Gemini key call failed", r.status);
+      } else { geminiIssue = ` (Gemini recusou: ${r.status})`; console.error("Gemini key call failed", r.status, (await r.text()).slice(0, 300)); }
     } catch (e) {
+      geminiIssue = " (Gemini sem resposta)";
       console.error("Gemini key call error", e);
     }
   }
@@ -51,7 +54,7 @@ export async function writeIntro(items: NewsItem[], allowGateway = false): Promi
   } catch (e) {
     console.error("Gateway Gemini error", e);
   }
-  return { text: `Hoje são ${items.length} destaques nos temas que você acompanha. Comece por: ${items[0]?.title ?? "os destaques abaixo"}.`, engine: "resumo automático" };
+  return { text: `Hoje são ${items.length} destaques nos temas que você acompanha. Comece por: ${items[0]?.title ?? "os destaques abaixo"}.`, engine: `resumo automático${geminiIssue}` };
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
@@ -98,6 +101,7 @@ export async function sendGmail(to: string[], subject: string, html: string): Pr
     method: "POST",
     headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gmailKey, "Content-Type": "application/json" },
     body: JSON.stringify({ raw }),
+    signal: AbortSignal.timeout(15000),
   }); } catch { throw new Error("Gmail: resultado incerto após perda de conexão; confira os enviados antes de reenviar."); }
   if (!r.ok) {
     const body = await r.text();
@@ -111,7 +115,11 @@ export async function countDailyFailures(now = new Date()): Promise<number> {
   const { count, error } = await supabaseAdmin.from("email_sends").select("id", { count: "exact", head: true })
     .in("kind", ["daily", "reenvio"]).gte("created_at", brtDayStartIso(now));
   if (error) throw error;
-  return count ?? 0;
+  // A run killed before reserving its attempt still counts, so the next hour retries instead of hanging.
+  const { count: lost, error: runsError } = await supabaseAdmin.from("job_runs").select("id", { count: "exact", head: true })
+    .eq("job", "daily-digest").eq("status", "interrompido").gte("started_at", brtDayStartIso(now));
+  if (runsError) throw runsError;
+  return (count ?? 0) + (lost ?? 0);
 }
 
 /** Definitive or interrupted delivery remains visible until a later daily resend succeeds. */

@@ -13,7 +13,9 @@ export const Route = createFileRoute("/api/public/jobs/collect-races")({
           const { collectNews } = await import("@/lib/news.server");
           const { startJobRun } = await import("@/lib/jobs.server");
           const finish = await startJobRun("collect");
-          const [races, news] = await Promise.allSettled([collectRaces(), collectNews()]);
+          // Worker background time is ~30 s: cap each part so the run is always recorded.
+          const cap = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("Tempo esgotado; continua na próxima rodada")), 25_000))]);
+          const [races, news] = await Promise.allSettled([cap(collectRaces()), cap(collectNews())]);
           const detail = { races: races.status === "fulfilled" ? races.value : String(races.reason), news: news.status === "fulfilled" ? news.value : String(news.reason) };
           await finish(races.status === "fulfilled" && news.status === "fulfilled" ? "ok" : "erro", detail);
           return { races, news };

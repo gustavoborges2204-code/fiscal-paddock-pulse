@@ -25,7 +25,15 @@ export async function pauseJob(job: string, reason: string, hours: number) {
 }
 
 /** Records every cron invocation, including no-op, locked, exhausted and error paths. */
+/** Worker background time is capped; runs killed mid-way stay "running" forever unless swept. */
+export async function sweepStaleRuns(job: string, minutes = 10) {
+  const { error } = await supabaseAdmin.from("job_runs").update({ status: "interrompido", detail: { error: "Execução interrompida pelo servidor antes de concluir" }, finished_at: new Date().toISOString() })
+    .eq("job", job).eq("status", "running").lt("started_at", new Date(Date.now() - minutes * 60_000).toISOString());
+  if (error) throw error;
+}
+
 export async function startJobRun(job: string) {
+  await sweepStaleRuns(job);
   const { data, error } = await supabaseAdmin.from("job_runs").insert({ job }).select("id").single();
   if (error || !data) throw error ?? new Error("Não foi possível registrar a execução");
   return async (status: string, detail: Json) => {
