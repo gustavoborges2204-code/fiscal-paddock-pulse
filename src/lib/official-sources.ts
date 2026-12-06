@@ -1,0 +1,34 @@
+// Fixed public sources: no AI or paid scraping is needed to read them.
+export type OfficialFeed = { kind: "RSS"; name: string; url: string; state: string; category: string };
+export type OfficialPage = { kind: "Página"; name: string; url: string; state: string; category: string; link: RegExp };
+
+export const OFFICIAL_FEEDS: OfficialFeed[] = [
+  { kind: "RSS", url: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/RSS", name: "Receita Federal", state: "BR", category: "tributario" },
+  { kind: "RSS", url: "https://www.confaz.fazenda.gov.br/search_rss?SearchableText=icms&sort_on=Date&sort_order=reverse", name: "CONFAZ", state: "BR", category: "tributario" },
+  { kind: "RSS", url: "https://www.camara.leg.br/noticias/rss/dinamico/ECONOMIA", name: "Agência Câmara", state: "BR", category: "tributario" },
+  { kind: "RSS", url: "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml", name: "Agência Brasil", state: "BR", category: "tributario" },
+];
+
+export const OFFICIAL_PAGES: OfficialPage[] = [
+  { kind: "Página", url: "https://www.in.gov.br/servicos/diario-oficial-da-uniao/destaques-do-diario-oficial-da-uniao", name: "Diário Oficial da União", state: "BR", category: "dou", link: /\/web\/dou\/|\/-\// },
+  { kind: "Página", url: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias", name: "Receita Federal — notícias", state: "BR", category: "tributario", link: /\/assuntos\/noticias\/\d{4}\// },
+  { kind: "Página", url: "https://www.confaz.fazenda.gov.br/legislacao/convenios", name: "CONFAZ — convênios", state: "BR", category: "tributario", link: /\/legislacao\/convenios\/.+/ },
+  { kind: "Página", url: "https://www.fazenda.mg.gov.br/noticias/", name: "SEF/MG", state: "MG", category: "tributario", link: /\/noticias\/\d{4}\/.+\/index.html/ },
+  { kind: "Página", url: "https://www.fazenda.pr.gov.br/Noticias", name: "SEFA/PR", state: "PR", category: "tributario", link: /\/Noticia\// },
+  { kind: "Página", url: "https://receita.fazenda.rs.gov.br/noticias", name: "Receita Estadual/RS", state: "RS", category: "tributario", link: /\/noticias\/.+/ },
+  { kind: "Página", url: "https://goias.gov.br/economia/", name: "Secretaria da Economia/GO", state: "GO", category: "tributario", link: /\/economia\/[^/]+\// },
+  { kind: "Página", url: "https://www.sef.sc.gov.br/noticias", name: "SEF/SC", state: "SC", category: "tributario", link: /\/noticias\/.+/ },
+  { kind: "Página", url: "https://sefaz.es.gov.br/Noticias", name: "SEFAZ/ES", state: "ES", category: "tributario", link: /\/Noticia\/|\/noticias\/.+/ },
+  { kind: "Página", url: "https://www.economia.df.gov.br/noticias", name: "Secretaria de Economia/DF", state: "DF", category: "tributario", link: /\/w\// },
+  { kind: "Página", url: "https://www.sefaz.ms.gov.br/noticias-nfcon/", name: "SEFAZ/MS", state: "MS", category: "tributario", link: /\/noticias[^/]*\/.+/ },
+  { kind: "Página", url: "https://www.sefaz.pe.gov.br/SitePages/Home.aspx", name: "SEFAZ/PE", state: "PE", category: "tributario", link: /\/Publicacoes\/|\/Noticias\// },
+];
+
+export const OFFICIAL_SOURCE_SUMMARY = [...OFFICIAL_FEEDS, ...OFFICIAL_PAGES].map(({ kind, name, url, state }) => ({ kind, name, url, state }));
+
+/** Four listing pages per six-hour run; all fixed pages are visited within three runs. */
+export function officialPageBatch(now: Date, size = 4): OfficialPage[] {
+  const n = Math.min(size, OFFICIAL_PAGES.length);
+  const start = ((Math.floor(now.getTime() / (6 * 3600_000)) * n) % OFFICIAL_PAGES.length + OFFICIAL_PAGES.length) % OFFICIAL_PAGES.length;
+  return Array.from({ length: n }, (_, i) => OFFICIAL_PAGES[(start + i) % OFFICIAL_PAGES.length]!);
+}

@@ -3,4 +3,8 @@
 - [x] Implementar edição/ativação de canais por ID e filtro positivo de corridas em todas as fontes; edição e ativação verificadas no app e restauradas.
 - [x] Executar testes das regras e leitura oficial (31 testes passaram).
 - [ ] Verificar visual após a correção dos resumos, validar falha definitiva/reenvio e entrega diária de ponta a ponta. Bloqueio: créditos do workspace esgotados.
-- [ ] Publicar e conferir o próximo disparo das 07:00 no ambiente publicado. Bloqueio: publicação e próxima execução real ainda pendentes.
+- [ ] Conferir o próximo disparo das 07:00 no ambiente publicado. Bloqueio: depende da próxima execução real.
+- [x] Criar painel único de saúde com última coleta, último envio, fontes, pausas e erros.
+- [x] Ampliar fontes oficiais fixas (Receita, CONFAZ, DOU e Sefaz), com RSS ou leitura direta sem IA.
+- [x] Melhorar o e-mail com resumo do dia no topo, impacto alto/médio/baixo e link para o app.
+- [ ] Rodar testes/build, validar as telas e publicar em https://fiscal-paddock-pulse.lovable.app.

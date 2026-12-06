@@ -27,6 +27,16 @@ export type NewsItem = {
   id: string; title: string; summary: string; bullets: string[]; source: string; url: string | null;
   state: string; category: string; tax: string | null; section: string; read_minutes: number; published_at: string;
 };
+export type NewsImpact = "alto" | "medio" | "baixo";
+
+/** Deterministic practical urgency: legal changes/deadlines first, guidance next, general news last. */
+export function newsImpact(n: Pick<NewsItem, "title" | "summary" | "tax" | "category">): NewsImpact {
+  const text = `${n.title} ${n.summary}`.toLowerCase();
+  if (n.category === "dou" || n.tax === "IBS" || n.tax === "CBS" || /reforma tribut|instru[cç][aã]o normativa|conv[eê]nio|decreto|lei complementar|nova obriga|prazo|multa|al[ií]quota/.test(text)) return "alto";
+  if (/regulament|orienta|esclare|atualiza|consulta p[úu]blica|calend[áa]rio|comunicado|nota t[ée]cnica/.test(text)) return "medio";
+  return "baixo";
+}
+
 export type RaceEvent = {
   id: string; series: string; title: string; modality: string; starts_at: string;
   duration_minutes: number; channel: string; stream_url: string | null;

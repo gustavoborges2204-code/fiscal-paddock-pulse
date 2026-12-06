@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CATEGORIES, NATIONAL, STATES, STATE_NAMES, stateRotation, brtParts } from "./radar";
 import { articleDetails, feedEntries, officialUrl } from "./official-news";
 import { acquireJobLease, jobPause, pauseJob } from "./jobs.server";
+import { OFFICIAL_FEEDS, officialPageBatch } from "./official-sources";
 
 type Group = { label: string; topics: string; states?: string[] };
 export function buildGroups(now: Date): Group[] {
@@ -90,52 +91,52 @@ function toRow(e: Extract, published: string, now: Date): Row | null {
     published_at: date.toISOString(), read_minutes: Math.max(1, Math.round(e.summary.split(/\s+/).length / 60)) };
 }
 
-const FEEDS = [
-  { url: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/RSS", source: "Receita Federal" },
-  { url: "https://www.confaz.fazenda.gov.br/search_rss?SearchableText=icms&sort_on=Date&sort_order=reverse", source: "CONFAZ" },
-  { url: "https://www.camara.leg.br/noticias/rss/dinamico/ECONOMIA", source: "Agência Câmara" },
-  { url: "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml", source: "Agência Brasil" },
-];
-const PAGES = [
-  { url: "https://www.in.gov.br/servicos/diario-oficial-da-uniao/destaques-do-diario-oficial-da-uniao", source: "Diário Oficial da União", state: "BR", link: /\/web\/dou\/|\/-\// },
-  { url: "https://www.fazenda.mg.gov.br/noticias/", source: "SEF/MG", state: "MG", link: /\/noticias\/\d{4}\/.+\/index.html/ },
-];
 const FISCAL = /tribut|imposto|icms|ibs\b|cbs\b|iss\b|ipi\b|irpf|irpj|receita federal|confaz|sefaz|ufemg|fiscal|simples nacional|esocial|fgts|contribui/i;
 
-/** Official agency abstracts, with real dates and direct links; failed hosts don't stop other sources. */
+async function readSource<T extends { name: string; url: string }>(source: T) {
+  try {
+    const { html } = await readOfficial(source.url);
+    return { source, html, error: "" };
+  } catch (e) {
+    return { source, html: "", error: `${source.name}: ${e instanceof Error ? e.message : "Falha na fonte"}` };
+  }
+}
+
+/** RSS and four rotating official listings are fetched in parallel; one blocked host never stops the others. */
 export async function collectFromFeeds(now: Date, seen: Set<string>, deadline = Infinity): Promise<{ rows: Row[]; errors: string[] }> {
   const rows: Row[] = [], errors: string[] = [];
-  for (const feed of FEEDS) {
-    if (Date.now() > deadline) { errors.push("Tempo da rodada esgotado; restante na próxima coleta"); return { rows, errors }; }
-    try {
-      const { html } = await readOfficial(feed.url);
-      for (const e of feedEntries(html).slice(0, 40)) {
-        if (seen.has(e.url) || !FISCAL.test(e.title + e.summary) || e.summary.length < 40) continue;
-        const row = toRow({ ...e, source: feed.source, state: "BR", category: "tributario", tax: null, bullets: [] }, e.published_at, now);
-        if (row) { rows.push(row); seen.add(row.url); }
-        if (rows.length >= 30) return { rows, errors };
-      }
-    } catch (e) { errors.push(`${feed.source}: ${e instanceof Error ? e.message : "Falha na fonte"}`); }
+  if (Date.now() > deadline) return { rows, errors: ["Tempo da rodada esgotado antes das fontes oficiais"] };
+  const pages = officialPageBatch(now);
+  const [feedReads, pageReads] = await Promise.all([
+    Promise.all(OFFICIAL_FEEDS.map(readSource)),
+    Promise.all(pages.map(readSource)),
+  ]);
+  for (const result of feedReads) {
+    if (result.error) { errors.push(result.error); continue; }
+    for (const e of feedEntries(result.html).slice(0, 40)) {
+      if (seen.has(e.url) || !FISCAL.test(e.title + e.summary) || e.summary.length < 40) continue;
+      const row = toRow({ ...e, source: result.source.name, state: result.source.state, category: result.source.category, tax: null, bullets: [] }, e.published_at, now);
+      if (row) { rows.push(row); seen.add(row.url); }
+      if (rows.length >= 30) return { rows, errors };
+    }
   }
-  for (const source of PAGES) {
-    if (Date.now() > deadline) break;
-    try {
-      const page = await readOfficial(source.url);
-      const links = articleDetails(page.html).links.filter((l) => source.link.test(l.href) && (FISCAL.test(l.text) || source.state === "BR")).slice(0, 6);
-      for (const l of links) {
-        const url = new URL(l.href, source.url).href;
-        if (seen.has(url)) continue;
-        if (Date.now() > deadline) break;
-        try {
-          const article = await readOfficial(url);
-          const e = articleDetails(article.html);
-          if (!FISCAL.test(e.title + e.summary) || e.summary.length < 40) continue;
-          const row = toRow({ title: e.title, summary: e.summary, url: article.url, source: source.source, state: source.state, category: source.state === "BR" ? "dou" : "tributario", tax: null, bullets: [] }, e.published_at, now);
-          if (row) { rows.push(row); seen.add(row.url); }
-        } catch (e) { errors.push(`${source.source}: ${e instanceof Error ? e.message : "Falha no artigo"}`); }
-        if (rows.length >= 30) break;
-      }
-    } catch (e) { errors.push(`${source.source}: ${e instanceof Error ? e.message : "Falha na fonte"}`); }
+  for (const result of pageReads) {
+    const source = result.source;
+    if (result.error) { errors.push(result.error); continue; }
+    const links = articleDetails(result.html).links.filter((l) => source.link.test(l.href) && (FISCAL.test(l.text) || source.state === "BR")).slice(0, 3);
+    for (const l of links) {
+      const url = new URL(l.href, source.url).href;
+      if (seen.has(url) || url === source.url) continue;
+      if (Date.now() > deadline) { errors.push("Tempo da rodada esgotado; demais artigos ficam para a próxima coleta"); return { rows, errors }; }
+      try {
+        const article = await readOfficial(url);
+        const e = articleDetails(article.html);
+        if (!FISCAL.test(e.title + e.summary) || e.summary.length < 40) continue;
+        const row = toRow({ title: e.title, summary: e.summary, url: article.url, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] }, e.published_at, now);
+        if (row) { rows.push(row); seen.add(row.url); }
+      } catch (e) { errors.push(`${source.name}: ${e instanceof Error ? e.message : "Falha no artigo"}`); }
+      if (rows.length >= 30) return { rows, errors };
+    }
   }
   return { rows, errors };
 }
@@ -145,17 +146,18 @@ export async function collectNews(now = new Date(), budgetMs = 22_000) {
   const deadline = Date.now() + budgetMs;
   const release = await acquireJobLease("news-collect");
   const groups = buildGroups(now);
-  if (!release) return { saved: 0, engine: "coleta em andamento", errors: ["Coleta já em andamento"], states: [] as string[] };
+  if (!release) return { saved: 0, engine: "coleta em andamento", errors: ["Coleta já em andamento"], states: [] as string[], sources: [] as string[] };
   try {
     const errors: string[] = [];
     const { data: known, error } = await supabaseAdmin.from("news_items").select("url");
     if (error) throw error;
     const seen = new Set((known ?? []).flatMap((k) => k.url ? [k.url] : []));
     let saved = 0;
+    const savedSources = new Set<string>();
     const save = async (row: Row) => {
       const { error: writeError } = await supabaseAdmin.from("news_items").upsert(row, { onConflict: "url" });
       if (writeError) throw writeError;
-      seen.add(row.url); saved++;
+      seen.add(row.url); saved++; savedSources.add(row.source);
     };
     let useOfficial = false;
     const pause = await jobPause("news-collect");
@@ -186,6 +188,6 @@ export async function collectNews(now = new Date(), budgetMs = 22_000) {
       engine = saved ? `${engine} + fontes oficiais` : "fontes oficiais (HTTP/RSS)";
       for (const row of feed.rows) await save(row);
     }
-    return { saved, engine, errors, states: groups.flatMap((g) => g.states ?? []) };
+    return { saved, engine, errors, states: groups.flatMap((g) => g.states ?? []), sources: [...savedSources] };
   } finally { await release(); }
 }

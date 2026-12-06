@@ -1,7 +1,8 @@
 import { plainText } from "./official-news";
+import { renderDigestHtml } from "./digest-email";
 import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { brtDayStartIso, brtParts, categoryLabel, fmtDay, MAX_DIGEST_ATTEMPTS, selectDigestWithFallback, STATE_NAMES, type NewsItem, type Preferences } from "./radar";
+import { brtDayStartIso, brtParts, fmtDay, MAX_DIGEST_ATTEMPTS, selectDigestWithFallback, STATE_NAMES, type NewsItem, type Preferences } from "./radar";
 
 export async function loadPrefs(): Promise<Preferences & { last_sent_on: string | null }> {
   const { data, error } = await supabaseAdmin.from("user_preferences").select("*").eq("id", 1).maybeSingle();
@@ -55,33 +56,6 @@ export async function writeIntro(items: NewsItem[], allowGateway = false): Promi
     console.error("Gateway Gemini error", e);
   }
   return { text: `Hoje são ${items.length} destaques nos temas que você acompanha. Comece por: ${items[0]?.title ?? "os destaques abaixo"}.`, engine: `resumo automático${geminiIssue}` };
-}
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
-
-export function renderDigestHtml(items: NewsItem[], intro: string, now: Date): string {
-  const serif = "Newsreader,Georgia,'Times New Roman',serif";
-  const sans = "Inter,Helvetica,Arial,sans-serif";
-  const cards = items
-    .map(
-      (n) => `<tr><td style="padding:0 0 16px"><table width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #EAE7E1;border-radius:14px"><tr><td style="padding:22px 24px">
-<p style="margin:0 0 8px;font:500 11px ${sans};color:#4A7C59;text-transform:uppercase;letter-spacing:.08em">${esc(STATE_NAMES[n.state] ?? n.state)} · ${esc(categoryLabel(n.category))}${n.tax ? " · " + esc(n.tax) : ""}</p>
-<h2 style="margin:0;font:500 20px/1.25 ${serif};color:#24211D">${esc(n.title)}</h2>
-<div style="width:40px;height:1px;background:#9A5B32;margin:14px 0"></div>
-<p style="margin:0 0 12px;font:16px/1.6 ${serif};color:#24211D">${esc(n.summary)}</p>
-${n.bullets.length ? `<ul style="margin:0;padding-left:18px;font:15px/1.5 ${serif};color:#4A453E">${n.bullets.map((b) => `<li style="margin:0 0 4px">${esc(b)}</li>`).join("")}</ul>` : ""}
-<p style="margin:14px 0 0;font:12px ${sans};color:#7A736A">Publicado em ${esc(fmtDay(n.published_at, { day: "numeric", month: "long", year: "numeric" }))} · ${esc(n.source)}${n.url ? ` · <a href="${esc(n.url)}" style="color:#9A5B32">Ler na fonte ↗</a>` : ""}</p>
-</td></tr></table></td></tr>`,
-    )
-    .join("");
-  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#ffffff"><table width="100%" cellpadding="0" cellspacing="0" style="background:#F9F8F6"><tr><td align="center" style="padding:32px 16px">
-<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
-<tr><td style="padding:0 0 8px;font:500 26px ${serif};color:#24211D">Radar <i style="color:#9A5B32">&amp;</i> Paddock</td></tr>
-<tr><td style="padding:0 0 24px;font:12px ${sans};color:#7A736A">Briefing de ${esc(fmtDay(now.toISOString(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</td></tr>
-<tr><td style="padding:0 0 24px;font:17px/1.6 ${serif};color:#24211D">${esc(intro)}</td></tr>
-${cards || `<tr><td style="font:15px ${sans};color:#7A736A">Nada novo hoje.</td></tr>`}
-<tr><td style="padding:16px 0 0;font:11px ${sans};color:#7A736A">Você recebe este e-mail porque ativou o alerta diário no Radar &amp; Paddock.</td></tr>
-</table></td></tr></table></body></html>`;
 }
 
 const GMAIL_URL = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";

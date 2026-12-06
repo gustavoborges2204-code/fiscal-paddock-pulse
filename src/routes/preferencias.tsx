@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -85,6 +85,7 @@ function PrefsPage() {
       <div className="px-4 md:px-14 pt-6 md:pt-10 max-w-[1200px]">
         <div className="flex flex-wrap items-center gap-3 mb-6">
           <h1 className="font-display text-[30px] md:text-[34px] mr-auto">Preferências e Notícias</h1>
+          <Link to="/saude" className="h-10 px-4 rounded-full border border-line bg-card text-bronze text-[13px] inline-flex items-center hover:border-bronze">Saúde do sistema</Link>
           <button
             type="button"
             onClick={() => setP({ ...p, active: !p.active })}

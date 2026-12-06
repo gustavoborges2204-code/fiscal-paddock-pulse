@@ -68,6 +68,11 @@ export const refreshNews = createServerFn({ method: "POST" }).handler(async () =
   return collectNews();
 });
 
+export const getSystemHealth = createServerFn({ method: "GET" }).handler(async () => {
+  const { loadSystemHealth } = await import("./health.server");
+  return loadSystemHealth();
+});
+
 export const getDigestAlert = createServerFn({ method: "GET" }).handler(async () => {
   const { loadDigestAlert } = await import("./radar.server");
   return loadDigestAlert();

@@ -10,6 +10,7 @@ const NAV = [
   { to: "/automobilismo", label: "Automobilismo", tab: "Paddock" },
   { to: "/arquivo", label: "Arquivo", tab: "Arquivo" },
 ] as const;
+const DESKTOP_NAV = [...NAV, { to: "/saude", label: "Saúde" }] as const;
 
 export function Brand({ size = "lg" }: { size?: "lg" | "sm" }) {
   return (
@@ -27,8 +28,8 @@ export function Shell({ title, subtitle, children, footer }: { title: string; su
       <header className="hidden md:block sticky top-0 z-20 bg-bg/95 backdrop-blur-sm border-b border-line">
         <div className="px-14 h-[68px] flex items-center gap-10">
           <Brand />
-          <nav className="flex gap-7 h-full text-[13px]">
-            {NAV.map((n) => (
+          <nav className="flex gap-6 h-full text-[13px]">
+            {DESKTOP_NAV.map((n) => (
               <Link
                 key={n.to}
                 to={n.to}
