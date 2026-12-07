@@ -75,7 +75,7 @@ export function fiscalMatches(n: NewsItem, f: string): boolean {
 
 /** Each collection run searches a rotating slice of states, so all 27 are covered within a few runs. */
 export function stateRotation(now: Date, size = 9): string[] {
-  const slot = Math.floor(now.getTime() / (6 * 3600_000));
+  const slot = Math.floor(now.getTime() / (2 * 3600_000));
   const n = Math.min(size, STATES.length);
   const start = (((slot * n) % STATES.length) + STATES.length) % STATES.length;
   return Array.from({ length: n }, (_, i) => STATES[(start + i) % STATES.length] as string);

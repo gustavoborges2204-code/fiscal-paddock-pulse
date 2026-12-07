@@ -91,7 +91,7 @@ function toRow(e: Extract, published: string, now: Date): Row | null {
     published_at: date.toISOString(), read_minutes: Math.max(1, Math.round(e.summary.split(/\s+/).length / 60)) };
 }
 
-const FISCAL = /tribut|imposto|icms|ibs\b|cbs\b|iss\b|ipi\b|irpf|irpj|receita federal|confaz|sefaz|ufemg|fiscal|simples nacional|esocial|fgts|contribui/i;
+const RELEVANT = /tribut|imposto|icms|ibs\b|cbs\b|iss\b|ipi\b|irpf|irpj|receita federal|confaz|sefaz|ufemg|fiscal|simples nacional|esocial|fgts|contribui|contabil|contábil|\bcpc\b|\bcfc\b|ifrs|drei|balan[çc]o|demonstra[çc][aã]o|auditoria|registro empresarial/i;
 
 async function readSource<T extends { name: string; url: string }>(source: T) {
   try {
@@ -114,7 +114,7 @@ export async function collectFromFeeds(now: Date, seen: Set<string>, deadline = 
   for (const result of feedReads) {
     if (result.error) { errors.push(result.error); continue; }
     for (const e of feedEntries(result.html).slice(0, 40)) {
-      if (seen.has(e.url) || !FISCAL.test(e.title + e.summary) || e.summary.length < 40) continue;
+      if (seen.has(e.url) || !RELEVANT.test(`${e.title} ${e.summary} ${result.source.name}`) || e.summary.length < 40) continue;
       const row = toRow({ ...e, source: result.source.name, state: result.source.state, category: result.source.category, tax: null, bullets: [] }, e.published_at, now);
       if (row) { rows.push(row); seen.add(row.url); }
       if (rows.length >= 30) return { rows, errors };
@@ -123,7 +123,7 @@ export async function collectFromFeeds(now: Date, seen: Set<string>, deadline = 
   for (const result of pageReads) {
     const source = result.source;
     if (result.error) { errors.push(result.error); continue; }
-    const links = articleDetails(result.html).links.filter((l) => source.link.test(l.href) && (FISCAL.test(l.text) || source.state === "BR")).slice(0, 3);
+    const links = articleDetails(result.html).links.filter((l) => source.link.test(l.href) && (RELEVANT.test(`${l.text} ${source.name}`) || source.state === "BR")).slice(0, 3);
     for (const l of links) {
       const url = new URL(l.href, source.url).href;
       if (seen.has(url) || url === source.url) continue;
@@ -131,7 +131,7 @@ export async function collectFromFeeds(now: Date, seen: Set<string>, deadline = 
       try {
         const article = await readOfficial(url);
         const e = articleDetails(article.html);
-        if (!FISCAL.test(e.title + e.summary) || e.summary.length < 40) continue;
+        if (!RELEVANT.test(`${e.title} ${e.summary} ${result.source.name}`) || e.summary.length < 40) continue;
         const row = toRow({ title: e.title, summary: e.summary, url: article.url, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] }, e.published_at, now);
         if (row) { rows.push(row); seen.add(row.url); }
       } catch (e) { errors.push(`${source.name}: ${e instanceof Error ? e.message : "Falha no artigo"}`); }

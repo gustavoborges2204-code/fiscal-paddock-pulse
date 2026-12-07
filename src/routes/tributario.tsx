@@ -71,7 +71,7 @@ function Fiscal() {
 
       <div className="px-4 md:px-14 pt-5 md:pt-6 max-w-[1100px] space-y-5">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[12px] text-muted-foreground">
-          <p className="min-w-0">{sync.isPending ? "Buscando notícias e normas recentes… pode levar alguns minutos." : "Atualiza sozinho a cada 6 horas."}</p>
+          <p className="min-w-0">{sync.isPending ? "Buscando notícias e normas recentes… pode levar alguns minutos." : "Atualiza sozinho a cada 2 horas."}</p>
           <button type="button" disabled={sync.isPending} onClick={() => sync.mutate()} className="h-9 px-4 rounded-full bg-card border border-line text-bronze text-[13px] font-medium hover:border-bronze disabled:opacity-60 shrink-0">
             {sync.isPending ? "Buscando…" : "Atualizar notícias"}
           </button>

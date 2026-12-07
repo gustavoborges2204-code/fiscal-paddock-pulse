@@ -112,7 +112,7 @@ describe("Tributário filters", () => {
 describe("state coverage of the news collector", () => {
   it("searches 9 states per run and all 27 within three runs", () => {
     const t0 = new Date("2026-12-01T00:00:00Z").getTime();
-    const runs = [0, 1, 2].map((i) => stateRotation(new Date(t0 + i * 6 * 3600_000)));
+    const runs = [0, 1, 2].map((i) => stateRotation(new Date(t0 + i * 2 * 3600_000)));
     for (const r of runs) expect(r.length).toBe(9);
     expect(new Set(runs.flat()).size).toBe(27);
     expect(runs.flat().filter((s) => (STATES as readonly string[]).includes(s)).length).toBe(27);

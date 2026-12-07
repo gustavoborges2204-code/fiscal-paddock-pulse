@@ -135,7 +135,7 @@ function HealthPage() {
               <a href={source.url} target="_blank" rel="noreferrer" className="mt-2 flex items-start gap-1.5 text-[13px] font-medium hover:text-bronze"><span className="min-w-0 break-words">{source.name}</span><ExternalLink size={13} className="shrink-0 mt-0.5" /></a>
             </li>)}
           </ul>
-          <p className="text-[12px] text-muted-foreground mt-4">Todos os RSS entram em cada rodada. As páginas são lidas em grupos de quatro a cada 6 horas; uma falha não interrompe as demais fontes.</p>
+          <p className="text-[12px] text-muted-foreground mt-4">Todos os RSS entram em cada rodada. As páginas são lidas em grupos de quatro a cada 2 horas; uma falha não interrompe as demais fontes.</p>
         </section>
 
         <section className={card}>

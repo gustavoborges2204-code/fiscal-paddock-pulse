@@ -16,5 +16,8 @@ describe("official news reading", () => {
     expect(officialUrl("http://127.0.0.1/private")).toBe(false);
     expect(officialUrl("https://www.gov.br.evil.example/noticias")).toBe(false);
     expect(officialUrl("https://www.gov.br/receitafederal/noticias")).toBe(true);
+    expect(officialUrl("https://cfc.org.br/noticias")).toBe(true);
+    expect(officialUrl("https://www.cpc.org.br/CPC")).toBe(true);
+    expect(officialUrl("https://cfc.org.br.evil.example/noticias")).toBe(false);
   });
 });

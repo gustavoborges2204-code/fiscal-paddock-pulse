@@ -7,6 +7,7 @@ export const OFFICIAL_FEEDS: OfficialFeed[] = [
   { kind: "RSS", url: "https://www.confaz.fazenda.gov.br/search_rss?SearchableText=icms&sort_on=Date&sort_order=reverse", name: "CONFAZ", state: "BR", category: "tributario" },
   { kind: "RSS", url: "https://www.camara.leg.br/noticias/rss/dinamico/ECONOMIA", name: "Agência Câmara", state: "BR", category: "tributario" },
   { kind: "RSS", url: "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml", name: "Agência Brasil", state: "BR", category: "tributario" },
+  { kind: "RSS", url: "https://cfc.org.br/feed/", name: "Conselho Federal de Contabilidade", state: "BR", category: "contabil" },
 ];
 
 export const OFFICIAL_PAGES: OfficialPage[] = [
@@ -22,13 +23,17 @@ export const OFFICIAL_PAGES: OfficialPage[] = [
   { kind: "Página", url: "https://www.economia.df.gov.br/noticias", name: "Secretaria de Economia/DF", state: "DF", category: "tributario", link: /\/w\// },
   { kind: "Página", url: "https://www.sefaz.ms.gov.br/noticias-nfcon/", name: "SEFAZ/MS", state: "MS", category: "tributario", link: /\/noticias[^/]*\/.+/ },
   { kind: "Página", url: "https://www.sefaz.pe.gov.br/SitePages/Home.aspx", name: "SEFAZ/PE", state: "PE", category: "tributario", link: /\/Publicacoes\/|\/Noticias\// },
+  { kind: "Página", url: "https://cfc.org.br/noticias/", name: "CFC — notícias", state: "BR", category: "contabil", link: /\/noticias\/[^/]+\// },
+  { kind: "Página", url: "https://www.gov.br/empresas-e-negocios/pt-br/drei/noticias", name: "DREI", state: "BR", category: "societario", link: /\/drei\/[^/]+/ },
+  { kind: "Página", url: "https://www.cpc.org.br/CPC", name: "Comitê de Pronunciamentos Contábeis", state: "BR", category: "contabil", link: /\/CPC\/Site\/Comunicacao\/Comunicado|\/CPC\/Audiencias-e-Consultas\// },
+  { kind: "Página", url: "https://www.ifrs.org/news-and-events/news/", name: "IFRS Foundation", state: "BR", category: "contabil", link: /\/news-and-events\/news\/\d{4}\// },
 ];
 
 export const OFFICIAL_SOURCE_SUMMARY = [...OFFICIAL_FEEDS, ...OFFICIAL_PAGES].map(({ kind, name, url, state }) => ({ kind, name, url, state }));
 
-/** Four listing pages per six-hour run; all fixed pages are visited within three runs. */
+/** Four listing pages per two-hour run; every fixed page is visited within four runs. */
 export function officialPageBatch(now: Date, size = 4): OfficialPage[] {
   const n = Math.min(size, OFFICIAL_PAGES.length);
-  const start = ((Math.floor(now.getTime() / (6 * 3600_000)) * n) % OFFICIAL_PAGES.length + OFFICIAL_PAGES.length) % OFFICIAL_PAGES.length;
+  const start = ((Math.floor(now.getTime() / (2 * 3600_000)) * n) % OFFICIAL_PAGES.length + OFFICIAL_PAGES.length) % OFFICIAL_PAGES.length;
   return Array.from({ length: n }, (_, i) => OFFICIAL_PAGES[(start + i) % OFFICIAL_PAGES.length]!);
 }

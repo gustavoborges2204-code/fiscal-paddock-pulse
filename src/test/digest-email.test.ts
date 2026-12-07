@@ -29,13 +29,17 @@ describe("daily e-mail layout", () => {
 
 describe("fixed official sources", () => {
   it("keeps RSS and direct official pages without AI", () => {
-    expect(OFFICIAL_FEEDS.length).toBeGreaterThanOrEqual(4);
-    expect(OFFICIAL_PAGES.length).toBeGreaterThanOrEqual(12);
+    expect(OFFICIAL_FEEDS.length).toBeGreaterThanOrEqual(5);
+    expect(OFFICIAL_PAGES.length).toBeGreaterThanOrEqual(16);
     for (const source of [...OFFICIAL_FEEDS, ...OFFICIAL_PAGES]) expect(officialUrl(source.url)).toBe(true);
   });
-  it("visits every fixed listing page within three six-hour runs", () => {
+  it("visits every fixed listing page within four two-hour runs", () => {
     const start = new Date("2026-12-06T00:00:00Z").getTime();
-    const names = [0, 1, 2].flatMap((i) => officialPageBatch(new Date(start + i * 6 * 3600_000)).map((s) => s.name));
+    const names = [0, 1, 2, 3].flatMap((i) => officialPageBatch(new Date(start + i * 2 * 3600_000)).map((s) => s.name));
     expect(new Set(names).size).toBe(OFFICIAL_PAGES.length);
+  });
+  it("includes fixed accounting sources from CFC, CPC, DREI and IFRS", () => {
+    const names = [...OFFICIAL_FEEDS, ...OFFICIAL_PAGES].map((s) => s.name);
+    for (const name of ["Conselho Federal de Contabilidade", "CFC — notícias", "Comitê de Pronunciamentos Contábeis", "DREI", "IFRS Foundation"]) expect(names).toContain(name);
   });
 });

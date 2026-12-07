@@ -1,10 +1,12 @@
 - [x] Implementar coleta Gemini 2.5 Flash com Google Search e fallback HTTP/RSS oficial sem créditos Lovable no coletor fiscal.
 - [x] Implementar limite diário de 3 tentativas, logs persistentes, proteção contra duplicidade e banner/reenvio.
 - [x] Implementar edição/ativação de canais por ID e filtro positivo de corridas em todas as fontes; edição e ativação verificadas no app e restauradas.
-- [x] Executar testes das regras e leitura oficial (31 testes passaram).
-- [ ] Verificar visual após a correção dos resumos, validar falha definitiva/reenvio e entrega diária de ponta a ponta. Bloqueio: créditos do workspace esgotados.
+- [x] Executar testes das regras e leitura oficial (38 testes passaram).
+- [ ] Validar falha definitiva/reenvio e entrega diária de ponta a ponta. Bloqueio: requer execução real com Gmail; nenhum e-mail foi enviado nesta verificação.
 - [ ] Conferir o próximo disparo das 07:00 no ambiente publicado. Bloqueio: depende da próxima execução real.
 - [x] Criar painel único de saúde com última coleta, último envio, fontes, pausas e erros.
 - [x] Ampliar fontes oficiais fixas (Receita, CONFAZ, DOU e Sefaz), com RSS ou leitura direta sem IA.
 - [x] Melhorar o e-mail com resumo do dia no topo, impacto alto/médio/baixo e link para o app.
-- [ ] Rodar testes/build, validar as telas e publicar em https://fiscal-paddock-pulse.lovable.app.
+- [x] Rodar testes/build, validar as telas e solicitar publicação em https://fiscal-paddock-pulse.lovable.app.
+- [x] Ampliar agregadores fixos de notícias contábeis (CFC, CPC, DREI e IFRS).
+- [x] Aumentar a coleta para 12 execuções diárias e ajustar a rotação de estados/fontes.

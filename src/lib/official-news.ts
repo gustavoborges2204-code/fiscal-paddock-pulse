@@ -6,7 +6,7 @@ export const officialUrl = (raw: string): boolean => {
   try {
     const u = new URL(raw);
     return u.protocol === "https:" && !u.username && !u.password && (!u.port || u.port === "443") &&
-      /(^|\.)(gov\.br|leg\.br|ebc\.com\.br)$/.test(u.hostname) && u.pathname.length > 1;
+      /(^|\.)(gov\.br|leg\.br|ebc\.com\.br|cfc\.org\.br|cpc\.org\.br|ifrs\.org)$/.test(u.hostname) && u.pathname.length > 1;
   } catch { return false; }
 };
 
