@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { CATEGORIES, isWantedRace, NATIONAL, STATES } from "./radar";
+import { requireOwner } from "./owner-middleware";
 
 export const getNews = createServerFn({ method: "GET" }).handler(async () => {
   const { loadNews } = await import("./radar.server");
@@ -25,6 +26,14 @@ export const getRaces = createServerFn({ method: "GET" }).handler(async () => {
 export const getPrefs = createServerFn({ method: "GET" }).handler(async () => {
   const { loadPrefs } = await import("./radar.server");
   const { states, categories, send_time, daily_limit, emails, active } = await loadPrefs();
+  // Public pages never receive the recipient addresses.
+  void emails;
+  return { states, categories, send_time, daily_limit, emails: [] as string[], active };
+});
+
+export const getOwnerPrefs = createServerFn({ method: "GET" }).middleware([requireOwner]).handler(async () => {
+  const { loadPrefs } = await import("./radar.server");
+  const { states, categories, send_time, daily_limit, emails, active } = await loadPrefs();
   return { states, categories, send_time, daily_limit, emails, active };
 });
 
@@ -37,7 +46,7 @@ const prefsSchema = z.object({
   active: z.boolean(),
 });
 
-export const savePrefs = createServerFn({ method: "POST" })
+export const savePrefs = createServerFn({ method: "POST" }).middleware([requireOwner])
   .inputValidator((d) => prefsSchema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -46,14 +55,14 @@ export const savePrefs = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const getSends = createServerFn({ method: "GET" }).handler(async () => {
+export const getSends = createServerFn({ method: "GET" }).middleware([requireOwner]).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("email_sends").select("*").order("created_at", { ascending: false }).limit(5);
   if (error) throw error;
   return data ?? [];
 });
 
-export const sendTestEmail = createServerFn({ method: "POST" }).handler(async () => {
+export const sendTestEmail = createServerFn({ method: "POST" }).middleware([requireOwner]).handler(async () => {
   const { runDigest } = await import("./radar.server");
   return runDigest("test");
 });
@@ -68,7 +77,7 @@ export const refreshNews = createServerFn({ method: "POST" }).handler(async () =
   return collectNews();
 });
 
-export const getSystemHealth = createServerFn({ method: "GET" }).handler(async () => {
+export const getSystemHealth = createServerFn({ method: "GET" }).middleware([requireOwner]).handler(async () => {
   const { loadSystemHealth } = await import("./health.server");
   return loadSystemHealth();
 });
@@ -78,7 +87,7 @@ export const getDigestAlert = createServerFn({ method: "GET" }).handler(async ()
   return loadDigestAlert();
 });
 
-export const resendDigest = createServerFn({ method: "POST" }).handler(async () => {
+export const resendDigest = createServerFn({ method: "POST" }).middleware([requireOwner]).handler(async () => {
   const { runDigest } = await import("./radar.server");
   const r = await runDigest("reenvio");
   return { status: r.status, detail: r.detail, itemCount: r.itemCount, recipients: r.recipients };

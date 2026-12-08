@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import logo from "@/assets/logo-crest.png";
 import { Emblem } from "./Emblem";
+import { useIsOwner } from "@/hooks/use-owner";
 
 const NAV = [
   { to: "/", label: "Edição de hoje", tab: "Hoje" },
@@ -22,6 +23,7 @@ export function Brand({ size = "lg" }: { size?: "lg" | "sm" }) {
 }
 
 export function Shell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
+  const owner = useIsOwner();
   return (
     <div className="min-h-screen bg-bg text-ink flex flex-col">
       {/* Desktop header */}
@@ -29,7 +31,7 @@ export function Shell({ title, subtitle, children, footer }: { title: string; su
         <div className="px-14 h-[68px] flex items-center gap-10">
           <Brand />
           <nav className="flex gap-6 h-full text-[13px]">
-            {DESKTOP_NAV.map((n) => (
+            {(owner ? DESKTOP_NAV : NAV).map((n) => (
               <Link
                 key={n.to}
                 to={n.to}
@@ -46,13 +48,13 @@ export function Shell({ title, subtitle, children, footer }: { title: string; su
               <p className="text-[13px] font-medium">{title}</p>
               <p className="text-[11px] text-muted-foreground">{subtitle}</p>
             </div>
-            <Link
+            {owner && <Link
               to="/preferencias"
               aria-label="Preferências"
               className="w-9 h-9 rounded-full bg-panel ring-1 ring-line grid place-items-center font-display text-[15px] font-medium text-bronze hover:ring-bronze transition"
             >
               GB
-            </Link>
+            </Link>}
           </div>
         </div>
         <div className="race-stripe" aria-hidden="true" />
@@ -66,9 +68,9 @@ export function Shell({ title, subtitle, children, footer }: { title: string; su
             <p className="text-[13px] font-medium truncate">{title}</p>
             <p className="text-[11px] text-muted-foreground truncate">{subtitle}</p>
           </div>
-          <Link to="/preferencias" aria-label="Preferências e alertas" className="w-11 h-11 -mr-2 shrink-0 rounded-full grid place-items-center text-ink">
+          {owner ? <Link to="/preferencias" aria-label="Preferências e alertas" className="w-11 h-11 -mr-2 shrink-0 rounded-full grid place-items-center text-ink">
             <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
-          </Link>
+          </Link> : <span className="w-11 h-11 -mr-2" aria-hidden="true" />}
         </div>
         <div className="race-stripe" aria-hidden="true" />
       </header>

@@ -30,7 +30,8 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Single-user app (no sign-in): preferences live in one `user_preferences` row (id=1), read/written only via server functions with the admin client. Why: personal tool, user asked for no accounts.
+- Admin access: /preferencias and /saude live under `src/routes/_authenticated/` (email/password login at /auth); admin server functions use `requireOwner` (`src/lib/owner-middleware.ts`, owner e-mail in `src/lib/owner.ts`); public `getPrefs` returns no e-mails. Why: user asked to lock admin pages to the owner.
+- Single-user app: preferences live in one `user_preferences` row (id=1), read/written only via server functions with the admin client. Why: personal tool, user asked for no accounts.
 - Pure rules (digest selection, send-time due check, Google Calendar link) live in `src/lib/radar.ts` with tests in `src/test/radar-rules.test.ts`. Why: they decide what is sent and when.
 - AI intro for the daily e-mail: user Gemini key then plain fallback; gateway fallback is allowed only for explicitly triggered test emails. Why: user asked for Gemini.
 - Daily e-mail: hourly managed cron hits `/api/public/jobs/daily-digest`; send times are whole hours in America/Sao_Paulo. Why: one cheap hourly check covers any chosen hour.

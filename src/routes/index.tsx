@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useIsOwner } from "@/hooks/use-owner";
 import { DigestAlert } from "@/components/radar/DigestAlert";
 import { Badge, EmptyState, SectionTitle, Shell } from "@/components/radar/Shell";
 import { RaceRow } from "@/components/radar/RaceRow";
-import { alertQuery, newsQuery, prefsQuery, racesQuery } from "@/lib/queries";
+import { alertQuery, newsQuery, ownerPrefsQuery, prefsQuery, racesQuery } from "@/lib/queries";
 import { fmtDay, fmtWeekday, selectDigestItems, STATE_NAMES } from "@/lib/radar";
 
 export const Route = createFileRoute("/")({
@@ -31,6 +32,8 @@ function Today() {
   const { data: news } = useSuspenseQuery(newsQuery);
   const { data: races } = useSuspenseQuery(racesQuery);
   const { data: prefs } = useSuspenseQuery(prefsQuery);
+  const owner = useIsOwner();
+  const { data: ownerPrefs } = useQuery({ ...ownerPrefsQuery, enabled: owner });
   const now = new Date().toISOString();
   const picked = selectDigestItems(news, prefs);
   const [lead, ...rest] = picked;
@@ -39,12 +42,12 @@ function Today() {
     <Shell
       title={`Briefing de ${fmtWeekday(now).toLowerCase()}`}
       subtitle={fmtDay(now, { day: "numeric", month: "long", year: "numeric" })}
-      footer={
+      footer={owner && ownerPrefs &&
         <footer className="hidden md:flex border-t border-line px-14 h-[66px] items-center text-[12px] text-muted-foreground">
           <p>
-            Configuração atual: Envio diário às <b className="text-ink font-semibold">{prefs.send_time}</b> para{" "}
-            <span className="text-ink">{prefs.emails.join(", ") || "nenhum destinatário"}</span>
-            {!prefs.active && " (alerta pausado)"}
+            Configuração atual: Envio diário às <b className="text-ink font-semibold">{ownerPrefs.send_time}</b> para{" "}
+            <span className="text-ink">{ownerPrefs.emails.join(", ") || "nenhum destinatário"}</span>
+            {!ownerPrefs.active && " (alerta pausado)"}
           </p>
           <Link to="/preferencias" className="ml-auto text-bronze hover:underline">Alterar preferências</Link>
         </footer>

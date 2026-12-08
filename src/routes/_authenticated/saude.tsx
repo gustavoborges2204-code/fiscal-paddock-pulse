@@ -6,7 +6,7 @@ import { healthQuery } from "@/lib/queries";
 import { fmtDay, fmtTime, STATE_NAMES } from "@/lib/radar";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/saude")({
+export const Route = createFileRoute("/_authenticated/saude")({
   head: () => ({
     meta: [
       { title: "Saúde do sistema — Radar & Paddock" },
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/saude")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(healthQuery),
+  loader: ({ context }) => !context.isOwner ? undefined : context.queryClient.ensureQueryData(healthQuery),
   component: HealthPage,
 });
 

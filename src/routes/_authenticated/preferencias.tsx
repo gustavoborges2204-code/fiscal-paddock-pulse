@@ -7,12 +7,12 @@ import { z } from "zod";
 import { DigestAlert } from "@/components/radar/DigestAlert";
 import { Chip, Shell } from "@/components/radar/Shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { alertQuery, prefsQuery, sendsQuery } from "@/lib/queries";
+import { alertQuery, ownerPrefsQuery as prefsQuery, sendsQuery } from "@/lib/queries";
 import { savePrefs, sendTestEmail } from "@/lib/radar.functions";
 import { CATEGORIES, DAILY_LIMITS, fmtDay, fmtTime, NATIONAL, SEND_HOURS, STATES, type Preferences } from "@/lib/radar";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/preferencias")({
+export const Route = createFileRoute("/_authenticated/preferencias")({
   head: () => ({
     meta: [
       { title: "Preferências e Notícias — Radar & Paddock" },
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/preferencias")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(prefsQuery),
+  loader: ({ context }) => !context.isOwner ? undefined : Promise.all([context.queryClient.ensureQueryData(prefsQuery),
       context.queryClient.ensureQueryData(alertQuery), context.queryClient.ensureQueryData(sendsQuery)]),
   component: PrefsPage,
 });

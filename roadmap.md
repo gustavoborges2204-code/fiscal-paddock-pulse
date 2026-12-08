@@ -10,3 +10,4 @@
 - [x] Rodar testes/build, validar as telas e solicitar publicação em https://fiscal-paddock-pulse.lovable.app.
 - [x] Ampliar agregadores fixos de notícias contábeis (CFC, CPC, DREI e IFRS).
 - [x] Aumentar a coleta para 12 execuções diárias e ajustar a rotação de estados/fontes.
+- [x] Dia 1 — Proteger /preferencias e /saude com login do dono e funções administrativas no servidor.
