@@ -14,8 +14,8 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as ArquivoRouteImport } from './routes/arquivo'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AutomobilismoRouteImport } from './routes/automobilismo'
-import { Route as CanaisRouteImport } from './routes/canais'
 import { Route as TributarioRouteImport } from './routes/tributario'
+import { Route as AuthenticatedCanaisRouteImport } from './routes/_authenticated/canais'
 import { Route as AuthenticatedPreferenciasRouteImport } from './routes/_authenticated/preferencias'
 import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
 import { Route as ApiPublicJobsCollectRacesRouteImport } from './routes/api/public/jobs/collect-races'
@@ -45,15 +45,15 @@ const AutomobilismoRoute = AutomobilismoRouteImport.update({
   path: '/automobilismo',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CanaisRoute = CanaisRouteImport.update({
-  id: '/canais',
-  path: '/canais',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TributarioRoute = TributarioRouteImport.update({
   id: '/tributario',
   path: '/tributario',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedCanaisRoute = AuthenticatedCanaisRouteImport.update({
+  id: '/canais',
+  path: '/canais',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPreferenciasRoute =
   AuthenticatedPreferenciasRouteImport.update({
@@ -84,8 +84,8 @@ export interface FileRoutesByFullPath {
   '/arquivo': typeof ArquivoRoute
   '/auth': typeof AuthRoute
   '/automobilismo': typeof AutomobilismoRoute
-  '/canais': typeof CanaisRoute
   '/tributario': typeof TributarioRoute
+  '/canais': typeof AuthenticatedCanaisRoute
   '/preferencias': typeof AuthenticatedPreferenciasRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -96,8 +96,8 @@ export interface FileRoutesByTo {
   '/arquivo': typeof ArquivoRoute
   '/auth': typeof AuthRoute
   '/automobilismo': typeof AutomobilismoRoute
-  '/canais': typeof CanaisRoute
   '/tributario': typeof TributarioRoute
+  '/canais': typeof AuthenticatedCanaisRoute
   '/preferencias': typeof AuthenticatedPreferenciasRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -110,8 +110,8 @@ export interface FileRoutesById {
   '/arquivo': typeof ArquivoRoute
   '/auth': typeof AuthRoute
   '/automobilismo': typeof AutomobilismoRoute
-  '/canais': typeof CanaisRoute
   '/tributario': typeof TributarioRoute
+  '/_authenticated/canais': typeof AuthenticatedCanaisRoute
   '/_authenticated/preferencias': typeof AuthenticatedPreferenciasRoute
   '/_authenticated/saude': typeof AuthenticatedSaudeRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -124,8 +124,8 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/auth'
     | '/automobilismo'
-    | '/canais'
     | '/tributario'
+    | '/canais'
     | '/preferencias'
     | '/saude'
     | '/api/public/jobs/collect-races'
@@ -136,8 +136,8 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/auth'
     | '/automobilismo'
-    | '/canais'
     | '/tributario'
+    | '/canais'
     | '/preferencias'
     | '/saude'
     | '/api/public/jobs/collect-races'
@@ -149,8 +149,8 @@ export interface FileRouteTypes {
     | '/arquivo'
     | '/auth'
     | '/automobilismo'
-    | '/canais'
     | '/tributario'
+    | '/_authenticated/canais'
     | '/_authenticated/preferencias'
     | '/_authenticated/saude'
     | '/api/public/jobs/collect-races'
@@ -163,7 +163,6 @@ export interface RootRouteChildren {
   ArquivoRoute: typeof ArquivoRoute
   AuthRoute: typeof AuthRoute
   AutomobilismoRoute: typeof AutomobilismoRoute
-  CanaisRoute: typeof CanaisRoute
   TributarioRoute: typeof TributarioRoute
   ApiPublicJobsCollectRacesRoute: typeof ApiPublicJobsCollectRacesRoute
   ApiPublicJobsDailyDigestRoute: typeof ApiPublicJobsDailyDigestRoute
@@ -206,19 +205,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AutomobilismoRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/canais': {
-      id: '/canais'
-      path: '/canais'
-      fullPath: '/canais'
-      preLoaderRoute: typeof CanaisRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/tributario': {
       id: '/tributario'
       path: '/tributario'
       fullPath: '/tributario'
       preLoaderRoute: typeof TributarioRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/canais': {
+      id: '/_authenticated/canais'
+      path: '/canais'
+      fullPath: '/canais'
+      preLoaderRoute: typeof AuthenticatedCanaisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/preferencias': {
       id: '/_authenticated/preferencias'
@@ -252,11 +251,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedCanaisRoute: typeof AuthenticatedCanaisRoute
   AuthenticatedPreferenciasRoute: typeof AuthenticatedPreferenciasRoute
   AuthenticatedSaudeRoute: typeof AuthenticatedSaudeRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedCanaisRoute: AuthenticatedCanaisRoute,
   AuthenticatedPreferenciasRoute: AuthenticatedPreferenciasRoute,
   AuthenticatedSaudeRoute: AuthenticatedSaudeRoute,
 }
@@ -270,7 +271,6 @@ const rootRouteChildren: RootRouteChildren = {
   ArquivoRoute: ArquivoRoute,
   AuthRoute: AuthRoute,
   AutomobilismoRoute: AutomobilismoRoute,
-  CanaisRoute: CanaisRoute,
   TributarioRoute: TributarioRoute,
   ApiPublicJobsCollectRacesRoute: ApiPublicJobsCollectRacesRoute,
   ApiPublicJobsDailyDigestRoute: ApiPublicJobsDailyDigestRoute,

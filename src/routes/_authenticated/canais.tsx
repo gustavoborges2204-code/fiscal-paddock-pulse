@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Pencil, X } from "lucide-react";
 
-export const Route = createFileRoute("/canais")({
+export const Route = createFileRoute("/_authenticated/canais")({
   head: () => ({
     meta: [
       { title: "Canais do YouTube — Radar & Paddock" },

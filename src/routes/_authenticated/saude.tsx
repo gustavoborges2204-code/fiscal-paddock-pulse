@@ -93,6 +93,7 @@ function HealthPage() {
               <div className="flex items-center gap-2 mt-2 text-[13px]"><span className={cn("w-2 h-2 rounded-full", statusTone(staleRunning ? "interrompido" : collection.status))} />{staleRunning ? "Sem conclusão" : STATUS[collection.status] ?? collection.status}</div>
               <p className="text-[13px] mt-4">{number(news["saved"])} notícia(s) · {number(races["saved"])} corrida(s)</p>
               <p className="text-[12px] text-muted-foreground mt-1 break-words">Fonte usada: {engine}</p>
+              {text(news["gemini"]) ? <p className="text-[12px] text-muted-foreground mt-1 break-words">Gemini: {text(news["gemini"])}{collectionDetail["manual"] ? " · coleta manual" : ""}</p> : null}
             </> : <p className="text-[13px] text-muted-foreground mt-3">Nenhuma coleta registrada ainda.</p>}
           </section>
 

@@ -4,16 +4,17 @@ export type OfficialPage = { kind: "Página"; name: string; url: string; state: 
 
 export const OFFICIAL_FEEDS: OfficialFeed[] = [
   { kind: "RSS", url: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias/RSS", name: "Receita Federal", state: "BR", category: "tributario" },
-  { kind: "RSS", url: "https://www.confaz.fazenda.gov.br/search_rss?SearchableText=icms&sort_on=Date&sort_order=reverse", name: "CONFAZ", state: "BR", category: "tributario" },
   { kind: "RSS", url: "https://www.camara.leg.br/noticias/rss/dinamico/ECONOMIA", name: "Agência Câmara", state: "BR", category: "tributario" },
   { kind: "RSS", url: "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml", name: "Agência Brasil", state: "BR", category: "tributario" },
   { kind: "RSS", url: "https://cfc.org.br/feed/", name: "Conselho Federal de Contabilidade", state: "BR", category: "contabil" },
+  { kind: "RSS", url: "https://www12.senado.leg.br/noticias/feed/todasnoticias/RSS", name: "Agência Senado", state: "BR", category: "tributario" },
 ];
 
 export const OFFICIAL_PAGES: OfficialPage[] = [
   { kind: "Página", url: "https://www.in.gov.br/servicos/diario-oficial-da-uniao/destaques-do-diario-oficial-da-uniao", name: "Diário Oficial da União", state: "BR", category: "dou", link: /\/web\/dou\/|\/-\// },
   { kind: "Página", url: "https://www.gov.br/receitafederal/pt-br/assuntos/noticias", name: "Receita Federal — notícias", state: "BR", category: "tributario", link: /\/assuntos\/noticias\/\d{4}\// },
-  { kind: "Página", url: "https://www.confaz.fazenda.gov.br/legislacao/convenios", name: "CONFAZ — convênios", state: "BR", category: "tributario", link: /\/legislacao\/convenios\/.+/ },
+  // CONFAZ blocks requests from servers outside Brazil (always times out); Gemini search still covers it.
+  { kind: "Página", url: "https://www.gov.br/fazenda/pt-br/assuntos/noticias", name: "Ministério da Fazenda", state: "BR", category: "tributario", link: /\/assuntos\/noticias\/\d{4}\// },
   { kind: "Página", url: "https://www.fazenda.mg.gov.br/noticias/", name: "SEF/MG", state: "MG", category: "tributario", link: /\/noticias\/\d{4}\/.+\/index.html/ },
   { kind: "Página", url: "https://www.fazenda.pr.gov.br/Noticias", name: "SEFA/PR", state: "PR", category: "tributario", link: /\/Noticia\// },
   { kind: "Página", url: "https://receita.fazenda.rs.gov.br/noticias", name: "Receita Estadual/RS", state: "RS", category: "tributario", link: /\/noticias\/.+/ },
@@ -22,7 +23,7 @@ export const OFFICIAL_PAGES: OfficialPage[] = [
   { kind: "Página", url: "https://sefaz.es.gov.br/Noticias", name: "SEFAZ/ES", state: "ES", category: "tributario", link: /\/Noticia\/|\/noticias\/.+/ },
   { kind: "Página", url: "https://www.economia.df.gov.br/noticias", name: "Secretaria de Economia/DF", state: "DF", category: "tributario", link: /\/w\// },
   { kind: "Página", url: "https://www.sefaz.ms.gov.br/noticias-nfcon/", name: "SEFAZ/MS", state: "MS", category: "tributario", link: /\/noticias[^/]*\/.+/ },
-  { kind: "Página", url: "https://www.sefaz.pe.gov.br/SitePages/Home.aspx", name: "SEFAZ/PE", state: "PE", category: "tributario", link: /\/Publicacoes\/|\/Noticias\// },
+  { kind: "Página", url: "https://www.sefaz.pe.gov.br/Noticias", name: "SEFAZ/PE", state: "PE", category: "tributario", link: /\/Noticias(-Destaque)?\/Paginas\// },
   { kind: "Página", url: "https://cfc.org.br/noticias/", name: "CFC — notícias", state: "BR", category: "contabil", link: /\/noticias\/[^/]+\// },
   { kind: "Página", url: "https://www.gov.br/empresas-e-negocios/pt-br/drei/noticias", name: "DREI", state: "BR", category: "societario", link: /\/drei\/[^/]+/ },
   { kind: "Página", url: "https://www.cpc.org.br/CPC", name: "Comitê de Pronunciamentos Contábeis", state: "BR", category: "contabil", link: /\/CPC\/Site\/Comunicacao\/Comunicado|\/CPC\/Audiencias-e-Consultas\// },

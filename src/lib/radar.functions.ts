@@ -74,7 +74,16 @@ export const refreshRaces = createServerFn({ method: "POST" }).handler(async () 
 
 export const refreshNews = createServerFn({ method: "POST" }).handler(async () => {
   const { collectNews } = await import("./news.server");
-  return collectNews();
+  const { startJobRun } = await import("./jobs.server");
+  const finish = await startJobRun("collect");
+  try {
+    const news = await collectNews(new Date(), 22_000, true);
+    await finish(news.errors.length && !news.saved ? "erro" : "ok", { manual: true, news });
+    return news;
+  } catch (e) {
+    await finish("erro", { manual: true, news: e instanceof Error ? e.message : String(e) });
+    throw e;
+  }
 });
 
 export const getSystemHealth = createServerFn({ method: "GET" }).middleware([requireOwner]).handler(async () => {
@@ -108,7 +117,7 @@ const sourceSchema = z.object({
   active: z.boolean(),
 });
 
-export const saveSource = createServerFn({ method: "POST" })
+export const saveSource = createServerFn({ method: "POST" }).middleware([requireOwner])
   .inputValidator((d) => sourceSchema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

@@ -63,12 +63,20 @@ const FC = "https://connector-gateway.lovable.dev/firecrawl/v2";
 export async function collectTomadaDeTempo(now = new Date()): Promise<{ rows: Row[]; errors: string[] }> {
   const lk = process.env["LOVABLE_API_KEY"], fk = process.env["FIRECRAWL_API_KEY"];
   if (!lk || !fk) return { rows: [], errors: ["Tomada de Tempo: conexão Firecrawl ausente"] };
+  const { jobPause } = await import("./jobs.server");
+  if (await jobPause("tomada-de-tempo")) return { rows: [], errors: [] };
   const r = await fetch(`${FC}/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${lk}`, "X-Connection-Api-Key": fk },
     body: JSON.stringify({ query: "site:tomadadetempo.com.br programação horários onde assistir transmissão", limit: 5, tbs: "qdr:w", lang: "pt", country: "br", scrapeOptions: { formats: ["markdown"], onlyMainContent: true } }),
     signal: AbortSignal.timeout(15000),
   }).catch(() => new Response("tempo esgotado", { status: 504 }));
+  if (r.status === 402) {
+    // No Firecrawl credits: pause this source for a day instead of failing every run.
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    await db.from("job_leases").upsert({ job: "tomada-de-tempo", pause_reason: "Firecrawl sem créditos", paused_until: new Date(Date.now() + 24 * 3600_000).toISOString() });
+    return { rows: [], errors: ["Tomada de Tempo pausado por 24 h: conexão Firecrawl sem créditos"] };
+  }
   if (!r.ok) return { rows: [], errors: [`Tomada de Tempo [${r.status}]: ${(await r.text()).slice(0, 160)}`] };
   const j = (await r.json()) as { data?: { web?: { url: string; title?: string; markdown?: string }[] } };
   const pages = (j.data?.web ?? []).filter((p) => p.markdown && /programacao|onde-assistir|transmiss/.test(p.url));

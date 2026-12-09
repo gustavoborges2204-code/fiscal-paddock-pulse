@@ -11,3 +11,7 @@
 - [x] Ampliar agregadores fixos de notícias contábeis (CFC, CPC, DREI e IFRS).
 - [x] Aumentar a coleta para 12 execuções diárias e ajustar a rotação de estados/fontes.
 - [x] Dia 1 — Proteger /preferencias e /saude com login do dono e funções administrativas no servidor.
+- [x] Proteger /canais com login do dono (tela e servidor).
+- [x] Corrigir erros da Saúde: CONFAZ trocado (bloqueia servidores fora do Brasil), SEFAZ/PE e DF ajustados, Tomada de Tempo pausa 24 h sem créditos.
+- [x] "Atualizar notícias" registra a coleta e o estado da chave Gemini na Saúde.
+- [ ] Trocar GEMINI_API_KEY por chave nova do Google AI Studio (AIza...). Bloqueio: depende do dono.
