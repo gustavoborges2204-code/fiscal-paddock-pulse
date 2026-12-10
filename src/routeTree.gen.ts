@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AutomobilismoRouteImport } from './routes/automobilismo'
 import { Route as TributarioRouteImport } from './routes/tributario'
 import { Route as AuthenticatedCanaisRouteImport } from './routes/_authenticated/canais'
+import { Route as AuthenticatedFontesRouteImport } from './routes/_authenticated/fontes'
 import { Route as AuthenticatedPreferenciasRouteImport } from './routes/_authenticated/preferencias'
 import { Route as AuthenticatedSaudeRouteImport } from './routes/_authenticated/saude'
 import { Route as ApiPublicJobsCollectRacesRouteImport } from './routes/api/public/jobs/collect-races'
@@ -55,6 +56,11 @@ const AuthenticatedCanaisRoute = AuthenticatedCanaisRouteImport.update({
   path: '/canais',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFontesRoute = AuthenticatedFontesRouteImport.update({
+  id: '/fontes',
+  path: '/fontes',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPreferenciasRoute =
   AuthenticatedPreferenciasRouteImport.update({
     id: '/preferencias',
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/automobilismo': typeof AutomobilismoRoute
   '/tributario': typeof TributarioRoute
   '/canais': typeof AuthenticatedCanaisRoute
+  '/fontes': typeof AuthenticatedFontesRoute
   '/preferencias': typeof AuthenticatedPreferenciasRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/automobilismo': typeof AutomobilismoRoute
   '/tributario': typeof TributarioRoute
   '/canais': typeof AuthenticatedCanaisRoute
+  '/fontes': typeof AuthenticatedFontesRoute
   '/preferencias': typeof AuthenticatedPreferenciasRoute
   '/saude': typeof AuthenticatedSaudeRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/automobilismo': typeof AutomobilismoRoute
   '/tributario': typeof TributarioRoute
   '/_authenticated/canais': typeof AuthenticatedCanaisRoute
+  '/_authenticated/fontes': typeof AuthenticatedFontesRoute
   '/_authenticated/preferencias': typeof AuthenticatedPreferenciasRoute
   '/_authenticated/saude': typeof AuthenticatedSaudeRoute
   '/api/public/jobs/collect-races': typeof ApiPublicJobsCollectRacesRoute
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/automobilismo'
     | '/tributario'
     | '/canais'
+    | '/fontes'
     | '/preferencias'
     | '/saude'
     | '/api/public/jobs/collect-races'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/automobilismo'
     | '/tributario'
     | '/canais'
+    | '/fontes'
     | '/preferencias'
     | '/saude'
     | '/api/public/jobs/collect-races'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/automobilismo'
     | '/tributario'
     | '/_authenticated/canais'
+    | '/_authenticated/fontes'
     | '/_authenticated/preferencias'
     | '/_authenticated/saude'
     | '/api/public/jobs/collect-races'
@@ -219,6 +231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCanaisRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/fontes': {
+      id: '/_authenticated/fontes'
+      path: '/fontes'
+      fullPath: '/fontes'
+      preLoaderRoute: typeof AuthenticatedFontesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/preferencias': {
       id: '/_authenticated/preferencias'
       path: '/preferencias'
@@ -252,12 +271,14 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedCanaisRoute: typeof AuthenticatedCanaisRoute
+  AuthenticatedFontesRoute: typeof AuthenticatedFontesRoute
   AuthenticatedPreferenciasRoute: typeof AuthenticatedPreferenciasRoute
   AuthenticatedSaudeRoute: typeof AuthenticatedSaudeRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCanaisRoute: AuthenticatedCanaisRoute,
+  AuthenticatedFontesRoute: AuthenticatedFontesRoute,
   AuthenticatedPreferenciasRoute: AuthenticatedPreferenciasRoute,
   AuthenticatedSaudeRoute: AuthenticatedSaudeRoute,
 }

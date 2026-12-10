@@ -14,4 +14,7 @@
 - [x] Proteger /canais com login do dono (tela e servidor).
 - [x] Corrigir erros da Saúde: CONFAZ trocado (bloqueia servidores fora do Brasil), SEFAZ/PE e DF ajustados, Tomada de Tempo pausa 24 h sem créditos.
 - [x] "Atualizar notícias" registra a coleta e o estado da chave Gemini na Saúde.
-- [ ] Trocar GEMINI_API_KEY por chave nova do Google AI Studio (AIza...). Bloqueio: depende do dono.
+- [ ] Confirmar pesquisa Gemini com a chave atual. Bloqueio: lista de modelos aceita (200), mas geração retorna cota esgotada (429); status e texto estão na Saúde.
+- [x] Dia 2 — Dividir coletas RSS/páginas/IA, salvar por fonte, recuperar interrupções e detalhar a Saúde.
+- [x] Dia 2 — YouTube por RSS + videos.list, corridas uma vez ao dia e resumo curto na grade.
+- [x] Dia 2 — Verificar feeds oficiais, criar Fontes com acesso do dono, testar coleta e solicitar publicação (47 testes; etapas reais concluíram em 2–13 s, 27 notícias e 2 corridas salvas).

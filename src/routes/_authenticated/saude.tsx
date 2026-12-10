@@ -56,19 +56,25 @@ function HealthPage() {
   const { data } = useSuspenseQuery(healthQuery);
   const qc = useQueryClient();
   const collection = data.runs.find((r) => r.job === "collect");
+  const recentStages = data.runs.filter(r => r.job === "collect" && collection && new Date(collection.started_at).getTime() - new Date(r.started_at).getTime() < 2 * 3600_000);
+  const stages = [...new Map(recentStages.map(r => [text(record(r.detail)["stage"]) + number(record(r.detail)["slot"]), r] as const).reverse()).values()];
+  const stageNews = stages.map(r => record(record(r.detail)["news"]));
+  const readSources = stageNews.reduce((sum, n) => sum + number(n["read"]), 0);
+  const failedSources = stageNews.reduce((sum, n) => sum + number(n["failed"]), 0);
   const lastSend = data.sends[0];
   const collectionDetail = record(collection?.detail);
-  const news = record(collectionDetail["news"]);
-  const races = record(collectionDetail["races"]);
+  const news = stageNews.find(n => text(n["gemini"]) && text(n["gemini"]) !== "não consultado") ?? record(collectionDetail["news"]);
+  const raceStages = ["youtube", "tomada"].map(stage => record(record(data.runs.find(r => r.job === "collect" && text(record(r.detail)["stage"]) === stage)?.detail)["races"]));
+  const races = { saved: raceStages.reduce((sum, r) => sum + number(r["saved"]), 0), errors: raceStages.flatMap(r => stringList(r["errors"])) };
   const staleRunning = collection?.status === "running" && Date.now() - new Date(collection.started_at).getTime() > 10 * 60_000;
   const errors = [
-    ...stringList(news["errors"]).map((e) => `Notícias · ${e}`),
+    ...stageNews.flatMap(n => stringList(n["errors"])).map((e) => `Notícias · ${e}`),
     ...stringList(races["errors"]).map((e) => `Corridas · ${e}`),
     ...data.pauses.map((p) => `${JOB[p.job] ?? p.job} · ${p.pause_reason ?? "Rotina pausada"} até ${p.paused_until ? `${fmtDay(p.paused_until)} ${fmtTime(p.paused_until)}` : "nova revisão"}`),
     ...(lastSend && ["erro", "falha_definitiva", "resultado_incerto"].includes(lastSend.status) ? [`E-mail · ${lastSend.detail ?? "Falha no envio"}`] : []),
     ...(staleRunning ? ["Coleta · execução sem conclusão há mais de 10 minutos; será marcada como interrompida na próxima rotina."] : []),
   ];
-  const engine = text(news["engine"]) || "YouTube, Tomada de Tempo e fontes oficiais";
+  const engine = [...new Set(stageNews.map(n => text(n["engine"])).filter(Boolean))].join(" · ") || "YouTube e fontes oficiais";
 
   return (
     <Shell title="Saúde do sistema" subtitle="Coletas, envios e fontes">
@@ -79,6 +85,7 @@ function HealthPage() {
             <h1 className="font-display text-[30px] md:text-[36px] mt-1">Saúde do sistema</h1>
             <p className="text-[13px] text-muted-foreground mt-1">Última coleta, último envio, fontes e falhas — sem esconder execuções interrompidas.</p>
           </div>
+          <Link to="/fontes" className="h-10 inline-flex items-center px-4 text-[13px] text-bronze hover:underline">Fontes de notícias</Link>
           <Link to="/preferencias" className="h-10 inline-flex items-center px-4 text-[13px] text-bronze hover:underline">Preferências</Link>
           <button type="button" onClick={() => qc.invalidateQueries({ queryKey: healthQuery.queryKey })} className="h-10 px-4 rounded-full bg-card border border-line inline-flex items-center gap-2 text-[13px] text-bronze hover:border-bronze">
             <RefreshCw size={15} /> Atualizar painel
@@ -91,7 +98,8 @@ function HealthPage() {
             {collection ? <>
               <p className="font-display text-[25px] mt-3">{fmtDay(collection.started_at)} · {fmtTime(collection.started_at)}</p>
               <div className="flex items-center gap-2 mt-2 text-[13px]"><span className={cn("w-2 h-2 rounded-full", statusTone(staleRunning ? "interrompido" : collection.status))} />{staleRunning ? "Sem conclusão" : STATUS[collection.status] ?? collection.status}</div>
-              <p className="text-[13px] mt-4">{number(news["saved"])} notícia(s) · {number(races["saved"])} corrida(s)</p>
+              <p className="text-[13px] mt-4">{stageNews.reduce((sum, n) => sum + number(n["saved"]), 0)} notícia(s) · {number(races["saved"])} corrida(s)</p>
+               <p className="text-[13px] mt-1">{readSources} fontes lidas com sucesso · {failedSources} com erro</p>
               <p className="text-[12px] text-muted-foreground mt-1 break-words">Fonte usada: {engine}</p>
               {text(news["gemini"]) ? <p className="text-[12px] text-muted-foreground mt-1 break-words">Gemini: {text(news["gemini"])}{collectionDetail["manual"] ? " · coleta manual" : ""}</p> : null}
             </> : <p className="text-[13px] text-muted-foreground mt-3">Nenhuma coleta registrada ainda.</p>}
@@ -136,7 +144,7 @@ function HealthPage() {
               <a href={source.url} target="_blank" rel="noreferrer" className="mt-2 flex items-start gap-1.5 text-[13px] font-medium hover:text-bronze"><span className="min-w-0 break-words">{source.name}</span><ExternalLink size={13} className="shrink-0 mt-0.5" /></a>
             </li>)}
           </ul>
-          <p className="text-[12px] text-muted-foreground mt-4">Todos os RSS entram em cada rodada. As páginas são lidas em grupos de quatro a cada 2 horas; uma falha não interrompe as demais fontes.</p>
+          <p className="text-[12px] text-muted-foreground mt-4">RSS e páginas têm etapas separadas a cada 2 horas, com até quatro páginas por grupo e 15 segundos por fonte. Corridas são consultadas uma vez ao dia.</p>
         </section>
 
         <section className={card}>

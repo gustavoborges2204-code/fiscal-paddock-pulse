@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { CATEGORIES, isWantedRace, NATIONAL, STATES } from "./radar";
 import { requireOwner } from "./owner-middleware";
+import { newsSourceSchema } from "./news-source-schema";
 
 export const getNews = createServerFn({ method: "GET" }).handler(async () => {
   const { loadNews } = await import("./radar.server");
@@ -77,7 +78,11 @@ export const refreshNews = createServerFn({ method: "POST" }).handler(async () =
   const { startJobRun } = await import("./jobs.server");
   const finish = await startJobRun("collect");
   try {
-    const news = await collectNews(new Date(), 22_000, true);
+    const [rss, ai] = await Promise.all([
+      collectNews(new Date(), 22_000, true, "rss", 0, news => finish.progress({ manual: true, news })),
+      collectNews(new Date(), 22_000, true, "gemini"),
+    ]);
+    const news = { ...rss, saved: rss.saved + ai.saved, gemini: ai.gemini, errors: [...rss.errors, ...ai.errors], failed: rss.failed + ai.failed, sources: [...rss.sources, ...ai.sources] };
     await finish(news.errors.length && !news.saved ? "erro" : "ok", { manual: true, news });
     return news;
   } catch (e) {
@@ -131,6 +136,19 @@ export const saveSource = createServerFn({ method: "POST" }).middleware([require
     // A new channel link must be resolved again on the next collection.
     const reset = cur && cur.search_query !== fields.search_query ? { channel_id: null } : {};
     const { error } = await supabaseAdmin.from("youtube_sources").update({ ...fields, ...reset }).eq("id", id);
+    if (error) throw error;
+    return { ok: true };
+  });
+
+export const getNewsSources = createServerFn({ method: "GET" }).middleware([requireOwner]).handler(async () => {
+  const { loadNewsSources } = await import("./news-sources.server");
+  return loadNewsSources();
+});
+export const saveNewsSource = createServerFn({ method: "POST" }).middleware([requireOwner])
+  .inputValidator(input => newsSourceSchema.parse(input)).handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { id, ...fields } = data;
+    const { error } = id ? await supabaseAdmin.from("news_sources").update(fields).eq("id", id) : await supabaseAdmin.from("news_sources").insert(fields);
     if (error) throw error;
     return { ok: true };
   });

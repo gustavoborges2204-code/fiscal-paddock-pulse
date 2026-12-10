@@ -85,8 +85,8 @@ function Paddock() {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[12px] text-muted-foreground">
           <p className="min-w-0">
             {sync.data
-              ? `${sync.data.saved} transmissões atualizadas (YouTube: ${sync.data.youtube}, Tomada de Tempo: ${sync.data.tomadaDeTempo}).${sync.data.errors.length ? " Avisos: " + sync.data.errors.join("; ") : ""}`
-               : sync.isError ? "Não consegui atualizar agora. Tente de novo em instantes." : "Fontes: canais oficiais e esportivos no YouTube e Tomada de Tempo. Motociclismo: somente Moto1000 GP oficial. Atualiza sozinho a cada 6 horas."}
+              ? sync.data.alreadyToday ? "A grade já foi consultada hoje. Detalhes na Saúde." : `${sync.data.read} canais lidos, ${sync.data.failed} com erro · ${sync.data.saved} transmissões atualizadas.`
+               : sync.isError ? "Não consegui atualizar agora. Tente de novo em instantes." : "Fontes: canais oficiais e esportivos no YouTube e Tomada de Tempo. Motociclismo: somente Moto1000 GP oficial. Atualiza sozinho uma vez ao dia."}
           </p>
           <div className="flex items-center gap-2 shrink-0">
           <Link to="/canais" className="text-[13px] text-bronze hover:underline">Canais</Link>

@@ -3,7 +3,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CATEGORIES, NATIONAL, STATES, STATE_NAMES, stateRotation, brtParts } from "./radar";
 import { articleDetails, feedEntries, officialUrl } from "./official-news";
 import { acquireJobLease, jobPause, pauseJob } from "./jobs.server";
-import { OFFICIAL_FEEDS, officialPageBatch } from "./official-sources";
+import { loadNewsSources } from "./news-sources.server";
+import { GEMINI_NEWS_MODEL, SOURCE_TIMEOUT_MS, googleFailure, pageGroup } from "./collection-rules";
 
 type Group = { label: string; topics: string; states?: string[] };
 export function buildGroups(now: Date): Group[] {
@@ -26,25 +27,20 @@ async function geminiSearch(g: Group, now: Date): Promise<Extract[]> {
 [{"title":"título fiel","summary":"2 a 3 frases objetivas explicando o que mudou, para quem e a partir de quando, sem inventar vigência","bullets":["até 3 pontos práticos"],"url":"URL HTTPS direta do artigo ou norma, não a página inicial","source":"órgão","state":"BR ou sigla UF","tax":"ICMS|IBS|CBS|ISS|IR|... ou null","category":"${CATEGORIES.map((c) => c.id).join("|")}"}]. Omita itens sem URL de artigo verificada. [] se não encontrar.`;
   let r: Response;
   try {
-    r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_NEWS_MODEL}:generateContent`, {
       method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { thinkingConfig: { thinkingBudget: 0 } } }),
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }] }),
       signal: AbortSignal.timeout(15000),
     });
   } catch { throw new Error("Google Search indisponível; usando fontes oficiais"); }
-  if (r.status === 429) {
-    await pauseJob("news-collect", "Cota Gemini esgotada; fontes oficiais seguem ativas", 6);
-    throw new QuotaError("Gemini: cota esgotada (429)");
+  if (!r.ok) {
+    const failure = googleFailure(r.status, await r.text(), key);
+    if (failure.kind === "chave inválida" || r.status === 429 || r.status === 403) {
+      await pauseJob("news-collect", failure.message, r.status === 403 ? 87600 : 2);
+      throw new QuotaError(failure.message);
+    }
+    throw new Error(failure.message);
   }
-  if (r.status === 401 || r.status === 400) {
-    await pauseJob("news-collect", `Chave Gemini rejeitada (${r.status}); fontes oficiais seguem ativas`, 6);
-    throw new QuotaError(`Gemini: chave rejeitada (${r.status})`);
-  }
-  if (r.status === 403) {
-    await pauseJob("news-collect", "Acesso Gemini negado; restaure o acesso antes de nova coleta com IA", 87600);
-    throw new QuotaError("Gemini: acesso negado (403)");
-  }
-  if (!r.ok) throw new Error(`Gemini não concluiu a busca (${r.status}); usando fontes oficiais`);
   const j = await r.json() as { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] }; groundingMetadata?: { webSearchQueries?: string[] } }[]; promptFeedback?: { blockReason?: string } };
   const candidate = j.candidates?.[0];
   if (j.promptFeedback?.blockReason || candidate?.finishReason === "SAFETY") {
@@ -60,11 +56,11 @@ async function geminiSearch(g: Group, now: Date): Promise<Extract[]> {
 }
 
 /** All redirects stay on public official domains; discard binary/oversized responses. */
-async function readOfficial(url: string): Promise<{ html: string; url: string }> {
+async function readOfficial(url: string, signal = AbortSignal.timeout(SOURCE_TIMEOUT_MS)): Promise<{ html: string; url: string }> {
   let current = url;
   for (let redirects = 0; redirects < 4; redirects++) {
     if (!officialUrl(current)) throw new Error("URL não é fonte oficial aberta");
-    const r = await fetch(current, { redirect: "manual", headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(current, { redirect: "manual", headers: { "User-Agent": "Mozilla/5.0" }, signal });
     if (r.status >= 300 && r.status < 400) {
       const target = r.headers.get("location");
       await r.body?.cancel();
@@ -93,105 +89,82 @@ function toRow(e: Extract, published: string, now: Date): Row | null {
 
 const RELEVANT = /tribut|imposto|icms|ibs\b|cbs\b|iss\b|ipi\b|irpf|irpj|receita federal|confaz|sefaz|ufemg|fiscal|simples nacional|esocial|fgts|contribui|contabil|contábil|\bcpc\b|\bcfc\b|ifrs|drei|balan[çc]o|demonstra[çc][aã]o|auditoria|registro empresarial/i;
 
-async function readSource<T extends { name: string; url: string }>(source: T) {
+export type NewsStage = "rss" | "pages" | "gemini";
+/** Each request owns one bounded stage. Every completed source is persisted immediately. */
+export async function collectNews(now = new Date(), budgetMs = 22_000, manual = false, stage: NewsStage = "rss", slot = 0, onProgress?: (result: { saved: number; read: number; failed: number; sources: string[]; errors: string[]; engine: string; gemini: string; stage: string; slot: number }) => Promise<void>) {
+  const release = await acquireJobLease(`news-${stage}-${slot}`);
+  const result = { saved: 0, engine: stage === "gemini" ? `${GEMINI_NEWS_MODEL} + Google Search` : "fontes oficiais (HTTP/RSS)", gemini: "não consultado", errors: [] as string[], states: [] as string[], sources: [] as string[], read: 0, failed: 0, stage, slot };
+  if (!release) return { ...result, errors: ["Coleta já em andamento"] };
   try {
-    const { html } = await readOfficial(source.url);
-    return { source, html, error: "" };
-  } catch (e) {
-    return { source, html: "", error: `${source.name}: ${e instanceof Error ? e.message : "Falha na fonte"}` };
-  }
-}
-
-/** RSS and four rotating official listings are fetched in parallel; one blocked host never stops the others. */
-export async function collectFromFeeds(now: Date, seen: Set<string>, deadline = Infinity): Promise<{ rows: Row[]; errors: string[] }> {
-  const rows: Row[] = [], errors: string[] = [];
-  if (Date.now() > deadline) return { rows, errors: ["Tempo da rodada esgotado antes das fontes oficiais"] };
-  const pages = officialPageBatch(now);
-  const [feedReads, pageReads] = await Promise.all([
-    Promise.all(OFFICIAL_FEEDS.map(readSource)),
-    Promise.all(pages.map(readSource)),
-  ]);
-  for (const result of feedReads) {
-    if (result.error) { errors.push(result.error); continue; }
-    for (const e of feedEntries(result.html).slice(0, 40)) {
-      if (seen.has(e.url) || !RELEVANT.test(`${e.title} ${e.summary} ${result.source.name}`) || e.summary.length < 40) continue;
-      const row = toRow({ ...e, source: result.source.name, state: result.source.state, category: result.source.category, tax: null, bullets: [] }, e.published_at, now);
-      if (row) { rows.push(row); seen.add(row.url); }
-      if (rows.length >= 30) return { rows, errors };
-    }
-  }
-  for (const result of pageReads) {
-    const source = result.source;
-    if (result.error) { errors.push(result.error); continue; }
-    const links = articleDetails(result.html).links.filter((l) => source.link.test(l.href) && (RELEVANT.test(`${l.text} ${source.name}`) || source.state === "BR")).slice(0, 3);
-    for (const l of links) {
-      const url = new URL(l.href, source.url).href;
-      if (seen.has(url) || url === source.url) continue;
-      if (Date.now() > deadline) { errors.push("Tempo da rodada esgotado; demais artigos ficam para a próxima coleta"); return { rows, errors }; }
-      try {
-        const article = await readOfficial(url);
-        const e = articleDetails(article.html);
-        if (!RELEVANT.test(`${e.title} ${e.summary} ${result.source.name}`) || e.summary.length < 40) continue;
-        const row = toRow({ title: e.title, summary: e.summary, url: article.url, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] }, e.published_at, now);
-        if (row) { rows.push(row); seen.add(row.url); }
-      } catch (e) { errors.push(`${source.name}: ${e instanceof Error ? e.message : "Falha no artigo"}`); }
-      if (rows.length >= 30) return { rows, errors };
-    }
-  }
-  return { rows, errors };
-}
-
-/** budgetMs keeps the run inside the Worker background limit; saves are incremental. */
-export async function collectNews(now = new Date(), budgetMs = 22_000, manual = false) {
-  const deadline = Date.now() + budgetMs;
-  const release = await acquireJobLease("news-collect");
-  const groups = buildGroups(now);
-  if (!release) return { saved: 0, engine: "coleta em andamento", gemini: "não consultado", errors: ["Coleta já em andamento"], states: [] as string[], sources: [] as string[] };
-  try {
-    const errors: string[] = [];
-    const { data: known, error } = await supabaseAdmin.from("news_items").select("url");
+    const deadline = Date.now() + budgetMs;
+    const { data: known, error } = await supabaseAdmin.from("news_items").select("url").gte("published_at", new Date(now.getTime() - 14 * 864e5).toISOString()).limit(2000);
     if (error) throw error;
-    const seen = new Set((known ?? []).flatMap((k) => k.url ? [k.url] : []));
-    let saved = 0;
-    const savedSources = new Set<string>();
-    const save = async (row: Row) => {
-      const { error: writeError } = await supabaseAdmin.from("news_items").upsert(row, { onConflict: "url" });
-      if (writeError) throw writeError;
-      seen.add(row.url); saved++; savedSources.add(row.source);
+    const seen = new Set((known ?? []).flatMap(k => k.url ? [k.url] : []));
+    const save = async (rows: Row[]) => {
+      if (!rows.length) return;
+      const { error } = await supabaseAdmin.from("news_items").upsert(rows, { onConflict: "url" });
+      if (error) throw error;
+      rows.forEach(r => seen.add(r.url)); result.saved += rows.length;
     };
-    let useOfficial = false;
-    let gemini = process.env["GEMINI_API_KEY"]?.trim() ? "não consultado" : "sem chave";
-    const pause = manual ? null : await jobPause("news-collect");
-    if (pause) { errors.push(pause); useOfficial = true; gemini = `pausado: ${pause}`; }
-    else for (const g of groups) {
-      if (Date.now() > deadline - 8000) { errors.push("Tempo da rodada esgotado antes da busca " + g.label); break; }
+    if (stage === "gemini") {
+      const pause = manual ? null : await jobPause("news-collect");
+      if (pause) { result.gemini = pause; result.errors.push(pause); result.failed = 1; return result; }
+      const groups = buildGroups(now);
+      const group = groups[Math.floor(now.getTime() / (2 * 3600_000)) % groups.length];
+      if (!group) return result;
+      result.states = group.states ?? [];
       try {
-        const found = await geminiSearch(g, now);
-        if (gemini !== "chave aceita" && manual) await supabaseAdmin.from("job_leases").update({ paused_until: null, pause_reason: null }).eq("job", "news-collect");
-        gemini = "chave aceita";
-        for (const e of found) {
-          if (seen.has(e.url) || !officialUrl(e.url) || Date.now() > deadline) continue;
+        const found = await geminiSearch(group, now);
+        result.gemini = "chave aceita";
+        if (manual) await supabaseAdmin.from("job_leases").update({ paused_until: null, pause_reason: null }).eq("job", "news-collect");
+        await Promise.all(found.slice(0, 4).map(async e => {
+          if (seen.has(e.url) || !officialUrl(e.url)) return;
           try {
-            const article = await readOfficial(e.url);
-            const details = articleDetails(article.html);
-            const row = toRow({ ...e, url: article.url }, details.published_at, now);
-            if (row && !seen.has(row.url)) await save(row);
-          } catch { errors.push(`${g.label}: artigo não verificável, descartado`); }
+            const remaining = deadline - Date.now();
+            if (remaining < 1000) return;
+            const article = await readOfficial(e.url, AbortSignal.timeout(Math.min(SOURCE_TIMEOUT_MS, remaining)));
+            const row = toRow({ ...e, url: article.url }, articleDetails(article.html).published_at, now);
+            if (row) await save([row]);
+          } catch (e) { result.errors.push(`Artigo Gemini: ${e instanceof Error ? e.message : String(e)}`); }
+        }));
+        result.read = 1; result.sources.push("Google Search");
+      } catch (e) { result.gemini = e instanceof Error ? e.message : String(e); result.errors.push(result.gemini); result.failed = 1; }
+      return result;
+    }
+    const sources = (await loadNewsSources(true)).filter(s => s.kind === (stage === "rss" ? "RSS" : "Página"));
+    const batch = stage === "pages" ? pageGroup(sources, now, slot) : sources;
+    await Promise.all(batch.map(async source => {
+      const signal = AbortSignal.timeout(SOURCE_TIMEOUT_MS);
+      const rows: Row[] = [];
+      try {
+        const listing = await readOfficial(source.url, signal);
+        if (stage === "rss") {
+          for (const e of feedEntries(listing.html).slice(0, 40)) {
+            if (seen.has(e.url) || e.summary.length < 40 || !RELEVANT.test(`${e.title} ${e.summary} ${source.name}`)) continue;
+            const row = toRow({ ...e, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] }, e.published_at, now);
+            if (row) rows.push(row);
+          }
+          await save(rows);
+        } else {
+          const links = articleDetails(listing.html).links.filter(l => RELEVANT.test(l.text)).slice(0, 3);
+          for (const link of links) {
+            const url = new URL(link.href, listing.url).href;
+            if (seen.has(url) || url === listing.url || !officialUrl(url)) continue;
+            const article = await readOfficial(url, signal);
+            const e = articleDetails(article.html);
+            if (e.summary.length < 40 || !RELEVANT.test(`${e.title} ${e.summary}`)) continue;
+            const row = toRow({ title: e.title, summary: e.summary, url: article.url, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] }, e.published_at, now);
+            // Persist each article too: a later article timeout cannot discard it.
+            if (row) await save([row]);
+          }
         }
+        result.read++; result.sources.push(source.name);
       } catch (e) {
-        errors.push(e instanceof Error ? e.message : "Busca Gemini falhou");
-        if (gemini !== "chave aceita") gemini = e instanceof Error && /rejeitada|negado/.test(e.message) ? `chave rejeitada (${e.message})` : e instanceof Error ? e.message : "falhou";
-        useOfficial = true;
-        if (e instanceof QuotaError) break;
+        result.failed++;
+        result.errors.push(`${source.name}: ${signal.aborted ? "Tempo máximo de 15 segundos esgotado" : e instanceof Error ? e.message : String(e)}`);
       }
-    }
-    let engine = "Gemini 2.5 Flash + Google Search";
-    if (useOfficial || saved === 0) {
-      const feed = await collectFromFeeds(now, seen, deadline);
-      errors.push(...feed.errors);
-      engine = saved ? `${engine} + fontes oficiais` : "fontes oficiais (HTTP/RSS)";
-      for (const row of feed.rows) await save(row);
-    }
-    return { saved, engine, gemini, errors, states: groups.flatMap((g) => g.states ?? []), sources: [...savedSources] };
+      await onProgress?.({ ...result, sources: [...result.sources], errors: [...result.errors] });
+    }));
+    return result;
   } finally { await release(); }
 }

@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Shell } from "@/components/radar/Shell";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Entrar — Radar & Paddock" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Entrar — Radar & Paddock" }, { name: "robots", content: "noindex" }, { name: "description", content: "Acesso autorizado às páginas administrativas do Radar & Paddock." }, { property: "og:title", content: "Entrar — Radar & Paddock" }, { property: "og:description", content: "Acesso às fontes, canais e Saúde do Radar & Paddock." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AuthPage,
 });
 

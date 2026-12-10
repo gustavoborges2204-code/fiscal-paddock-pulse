@@ -27,17 +27,31 @@ export async function pauseJob(job: string, reason: string, hours: number) {
 /** Records every cron invocation, including no-op, locked, exhausted and error paths. */
 /** Worker background time is capped; runs killed mid-way stay "running" forever unless swept. */
 export async function sweepStaleRuns(job: string, minutes = 10) {
-  const { error } = await supabaseAdmin.from("job_runs").update({ status: "interrompido", detail: { error: "Execução interrompida pelo servidor antes de concluir" }, finished_at: new Date().toISOString() })
-    .eq("job", job).eq("status", "running").lt("started_at", new Date(Date.now() - minutes * 60_000).toISOString());
-  if (error) throw error;
+  const cutoff = new Date(Date.now() - minutes * 60_000).toISOString();
+  const { data: stale, error: readError } = await supabaseAdmin.from("job_runs").select("id,detail").eq("job", job).eq("status", "running").lt("started_at", cutoff);
+  if (readError) throw readError;
+  for (const run of stale ?? []) {
+    const previous = run.detail && typeof run.detail === "object" && !Array.isArray(run.detail) ? run.detail : {};
+    const { error } = await supabaseAdmin.from("job_runs").update({ status: "interrompido", detail: { ...previous, error: "Execução interrompida pelo servidor antes de concluir" }, finished_at: new Date().toISOString() }).eq("id", run.id).eq("status", "running");
+    if (error) throw error;
+  }
+  if (job === "collect") {
+    const { error: leaseError } = await supabaseAdmin.from("job_leases").update({ token: null, expires_at: null })
+      .like("job", "%collect%").lt("expires_at", new Date().toISOString());
+    if (leaseError) throw leaseError;
+  }
 }
 
 export async function startJobRun(job: string) {
   await sweepStaleRuns(job);
   const { data, error } = await supabaseAdmin.from("job_runs").insert({ job }).select("id").single();
   if (error || !data) throw error ?? new Error("Não foi possível registrar a execução");
-  return async (status: string, detail: Json) => {
+  const finish = async (status: string, detail: Json) => {
     const { error: finishError } = await supabaseAdmin.from("job_runs").update({ status, detail, finished_at: new Date().toISOString() }).eq("id", data.id);
     if (finishError) throw finishError;
   };
+  return Object.assign(finish, { progress: async (detail: Json) => {
+    const { error } = await supabaseAdmin.from("job_runs").update({ detail }).eq("id", data.id).eq("status", "running");
+    if (error) throw error;
+  } });
 }

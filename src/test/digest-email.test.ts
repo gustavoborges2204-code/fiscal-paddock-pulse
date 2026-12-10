@@ -30,7 +30,9 @@ describe("daily e-mail layout", () => {
 describe("fixed official sources", () => {
   it("keeps RSS and direct official pages without AI", () => {
     expect(OFFICIAL_FEEDS.length).toBeGreaterThanOrEqual(5);
-    expect(OFFICIAL_PAGES.length).toBeGreaterThanOrEqual(16);
+    expect(OFFICIAL_PAGES.length).toBeGreaterThanOrEqual(13);
+    expect(OFFICIAL_FEEDS.some(s => s.name === "Secretaria da Economia/GO")).toBe(true);
+    expect(OFFICIAL_PAGES.some(s => /CFC|Receita Federal|Economia\/GO/.test(s.name))).toBe(false);
     for (const source of [...OFFICIAL_FEEDS, ...OFFICIAL_PAGES]) expect(officialUrl(source.url)).toBe(true);
   });
   it("visits every fixed listing page within four two-hour runs", () => {
@@ -40,6 +42,6 @@ describe("fixed official sources", () => {
   });
   it("includes fixed accounting sources from CFC, CPC, DREI and IFRS", () => {
     const names = [...OFFICIAL_FEEDS, ...OFFICIAL_PAGES].map((s) => s.name);
-    for (const name of ["Conselho Federal de Contabilidade", "CFC — notícias", "Comitê de Pronunciamentos Contábeis", "DREI", "IFRS Foundation"]) expect(names).toContain(name);
+    for (const name of ["Conselho Federal de Contabilidade", "Comitê de Pronunciamentos Contábeis", "DREI", "IFRS Foundation"]) expect(names).toContain(name);
   });
 });

@@ -24,6 +24,14 @@ export function plainText(html: string): string {
 
 const rssItem = z.object({ title: z.coerce.string(), link: z.string(), description: z.coerce.string().optional(), "dc:date": z.string().optional(), pubDate: z.string().optional() });
 export function feedEntries(xml: string) {
+  const { document } = parseHTML(xml);
+  const atom = Array.from(document.querySelectorAll("feed entry"));
+  if (atom.length) return atom.map(entry => ({
+    title: plainText(entry.querySelector("title")?.textContent ?? ""),
+    url: entry.querySelector('link[rel="alternate"],link[href]')?.getAttribute("href") ?? "",
+    summary: plainText(entry.querySelector("summary,content")?.textContent ?? ""),
+    published_at: entry.querySelector("published")?.textContent ?? "",
+  }));
   const parser = new XMLParser({ ignoreAttributes: true, processEntities: true, parseTagValue: false });
   const root: unknown = parser.parse(xml);
   const parsed = z.object({ rss: z.object({ channel: z.object({ item: z.unknown().optional() }) }).optional(), "rdf:RDF": z.object({ item: z.unknown().optional() }).optional() }).parse(root);

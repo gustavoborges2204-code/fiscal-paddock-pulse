@@ -147,6 +147,40 @@ export type Database = {
         }
         Relationships: []
       }
+      news_sources: {
+        Row: {
+          active: boolean
+          category: string
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          state: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          state?: string
+          url: string
+        }
+        Update: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          state?: string
+          url?: string
+        }
+        Relationships: []
+      }
       race_events: {
         Row: {
           channel: string

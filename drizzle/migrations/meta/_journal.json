@@ -43,6 +43,20 @@
       "when": 1796380879089,
       "tag": "0005_race_source_reference",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796861282320,
+      "tag": "0006_editable_news_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796861600464,
+      "tag": "0007_short_collection_leases",
+      "breakpoints": true
     }
   ]
 }
