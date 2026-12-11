@@ -18,3 +18,6 @@
 - [x] Dia 2 — Dividir coletas RSS/páginas/IA, salvar por fonte, recuperar interrupções e detalhar a Saúde.
 - [x] Dia 2 — YouTube por RSS + videos.list, corridas uma vez ao dia e resumo curto na grade.
 - [x] Dia 2 — Verificar feeds oficiais, criar Fontes com acesso do dono, testar coleta e solicitar publicação (47 testes; etapas reais concluíram em 2–13 s, 27 notícias e 2 corridas salvas).
+- [ ] Recuperar erro 500 do site publicado, publicar e confirmar carregamento.
+- [ ] Adicionar Tributo sem Açúcar como RSS nacional tributário.
+- [ ] Dia 3 — Filtrar relevância fiscal e nota Gemini, agrupar CONFAZ e exibir corrida CRAV; testar.

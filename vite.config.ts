@@ -8,8 +8,17 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
+  vite: {
+    resolve: {
+      alias: {
+        // Force the native ESM entry: the deployed shared CJS chunk had a broken runtime helper.
+        "@radix-ui/react-compose-refs": fileURLToPath(new URL("./node_modules/@radix-ui/react-compose-refs/dist/index.mjs", import.meta.url)),
+      },
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
