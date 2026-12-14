@@ -45,13 +45,16 @@ export type Preferences = {
   states: string[]; categories: string[]; send_time: string; daily_limit: number; emails: string[]; active: boolean;
 };
 
-/** Picks the items that go in the daily e-mail, newest first, honouring states, themes and the daily limit. */
-export function selectDigestItems(news: NewsItem[], prefs: Pick<Preferences, "states" | "categories" | "daily_limit">): NewsItem[] {
+/** Picks items honouring states, themes and the daily limit; e-mail can prioritize practical impact. */
+export function selectDigestItems(news: NewsItem[], prefs: Pick<Preferences, "states" | "categories" | "daily_limit">, prioritizeImpact = false): NewsItem[] {
   const wantsDou = prefs.categories.includes("dou");
+  const impactRank = { alto: 0, medio: 1, baixo: 2 };
   return news
     .filter((n) => prefs.states.includes(n.state))
     .filter((n) => prefs.categories.includes(n.category) || (wantsDou && n.source === "Diário Oficial da União"))
-    .sort((a, b) => b.published_at.localeCompare(a.published_at))
+    .sort((a, b) => prioritizeImpact && impactRank[newsImpact(a)] !== impactRank[newsImpact(b)]
+      ? impactRank[newsImpact(a)] - impactRank[newsImpact(b)]
+      : b.published_at.localeCompare(a.published_at))
     .slice(0, prefs.daily_limit);
 }
 
@@ -117,8 +120,8 @@ export function selectDigestWithFallback(news: NewsItem[], prefs: Pick<Preferenc
   });
   const day = brtParts(now).date;
   const today = recent.filter((n) => brtParts(new Date(n.published_at)).date === day);
-  const items = selectDigestItems(today, prefs);
-  return items.length ? { items, fallback: false } : { items: selectDigestItems(recent, prefs), fallback: true };
+  const items = selectDigestItems(today, prefs, true);
+  return items.length ? { items, fallback: false } : { items: selectDigestItems(recent, prefs, true), fallback: true };
 }
 
 /** The daily e-mail is due once per Brasília day, from the chosen time onwards. */

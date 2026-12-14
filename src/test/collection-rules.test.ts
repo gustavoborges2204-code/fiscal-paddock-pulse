@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunks, googleFailure, pageGroup, SOURCE_TIMEOUT_MS, STALE_RUN_MS } from '@/lib/collection-rules';
+import { chunks, collectionAlertDue, googleFailure, hasTwoCollectionFailures, pageGroup, SOURCE_TIMEOUT_MS, STALE_RUN_MS } from '@/lib/collection-rules';
 import { newsSourceSchema } from '@/lib/news-source-schema';
 import { feedEntries } from '@/lib/official-news';
 
@@ -31,6 +31,17 @@ describe('bounded collections', () => {
   it('reads Atom without replacing publication with updated time', () => {
     const rows = feedEntries('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>ICMS</title><link rel="alternate" href="https://www.gov.br/norma"/><summary>Uma mudança oficial.</summary><published>2026-12-09T12:00:00Z</published><updated>2026-12-10T12:00:00Z</updated></entry></feed>');
     expect(rows[0]?.url).toBe('https://www.gov.br/norma'); expect(rows[0]?.published_at).toBe('2026-12-09T12:00:00Z');
+  });
+  it('alerts only after two consecutive failed or interrupted collections', () => {
+    expect(hasTwoCollectionFailures(['erro', 'interrompido', 'ok'])).toBe(true);
+    expect(hasTwoCollectionFailures(['erro', 'ok', 'erro'])).toBe(false);
+    expect(hasTwoCollectionFailures(['erro'])).toBe(false);
+  });
+  it('allows at most one collection alert every twelve hours', () => {
+    const now = new Date('2026-12-14T12:00:00Z');
+    expect(collectionAlertDue('2026-12-14T00:00:01Z', now)).toBe(false);
+    expect(collectionAlertDue('2026-12-14T00:00:00Z', now)).toBe(true);
+    expect(collectionAlertDue(null, now)).toBe(true);
   });
   it('allows source kind, category and all states but rejects private destinations', () => {
     const draft = { name: 'Fonte oficial', url: 'https://www.gov.br/noticias/RSS', kind: 'RSS', state: 'AC', category: 'contabil', active: false };

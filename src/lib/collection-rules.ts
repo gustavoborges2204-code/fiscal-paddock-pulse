@@ -18,3 +18,11 @@ export function googleFailure(status: number, body: string, key = '') {
 export function chunks<T>(values: T[], size = 50): T[][] {
   return Array.from({ length: Math.ceil(values.length / size) }, (_, i) => values.slice(i * size, (i + 1) * size));
 }
+
+export function hasTwoCollectionFailures(statuses: string[]): boolean {
+  return statuses.length >= 2 && statuses.slice(0, 2).every(status => status === 'erro' || status === 'interrompido');
+}
+
+export function collectionAlertDue(lastAlertAt: string | null, now: Date): boolean {
+  return !lastAlertAt || now.getTime() - new Date(lastAlertAt).getTime() >= 12 * 3600_000;
+}

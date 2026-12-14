@@ -11,9 +11,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Edição de hoje — Radar & Paddock" },
-      { name: "description", content: "O briefing fiscal e tributário do dia e a grade da velocidade do fim de semana." },
+      { name: "description", content: "O briefing fiscal e tributário do dia e as próximas transmissões do automobilismo." },
       { property: "og:title", content: "Edição de hoje — Radar & Paddock" },
-      { property: "og:description", content: "O briefing fiscal e tributário do dia e a grade da velocidade do fim de semana." },
+      { property: "og:description", content: "O briefing fiscal e tributário do dia e as próximas transmissões do automobilismo." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -91,8 +91,8 @@ function Today() {
         </div>
 
         <aside className="bg-panel border border-line rounded-[14px] p-8 self-start">
-          <SectionTitle>Fim de semana</SectionTitle>
-          <h2 className="font-display text-[26px] mt-2 mb-4">Grade da Velocidade</h2>
+          <SectionTitle>Automobilismo</SectionTitle>
+          <h2 className="font-display text-[26px] mt-2 mb-4">Próximas transmissões</h2>
           {races.length === 0 ? (
             <p className="text-[13px] text-muted-foreground py-4">Nenhuma transmissão programada.</p>
           ) : (

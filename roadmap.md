@@ -19,5 +19,7 @@
 - [x] Dia 2 — YouTube por RSS + videos.list, corridas uma vez ao dia e resumo curto na grade.
 - [x] Dia 2 — Verificar feeds oficiais, criar Fontes com acesso do dono, testar coleta e solicitar publicação (47 testes; etapas reais concluíram em 2–13 s, 27 notícias e 2 corridas salvas).
 - [x] Recuperar erro 500 do site publicado (servidor em arquivo único), publicar e confirmar carregamento.
-- [ ] Adicionar Tributo sem Açúcar como RSS nacional tributário.
+- [x] Adicionar Tributo sem Açúcar como RSS nacional tributário.
 - [ ] Dia 3 — Filtrar relevância fiscal e nota Gemini, agrupar CONFAZ e exibir corrida CRAV; testar.
+- [x] Dia 4 — Limpar resumos, renomear Próximas transmissões, agrupar verificações na Saúde e alertar duas falhas seguidas (máx. 1/12 h).
+- [x] Conferir rotinas programadas e fazer o briefing priorizar as notícias mais importantes do dia (54 testes; telas verificadas).

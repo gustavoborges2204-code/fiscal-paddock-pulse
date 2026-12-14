@@ -3,6 +3,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Activity, CheckCircle2, ExternalLink, RefreshCw } from "lucide-react";
 import { Badge, EmptyState, SectionTitle, Shell } from "@/components/radar/Shell";
 import { healthQuery } from "@/lib/queries";
+import { groupHealthRuns } from "@/lib/health";
 import { fmtDay, fmtTime, STATE_NAMES } from "@/lib/radar";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +43,7 @@ function statusTone(status: string) {
 
 function runSummary(detail: unknown): string {
   const root = record(detail);
+  if (number(root["groupedCount"])) return `Verificações fora do horário: ${number(root["groupedCount"])}`;
   const news = record(root["news"]);
   const races = record(root["races"]);
   if (root["news"] || root["races"]) return `${number(news["saved"])} notícia(s) · ${number(races["saved"])} corrida(s)`;
@@ -61,7 +63,8 @@ function HealthPage() {
   const stageNews = stages.map(r => record(record(r.detail)["news"]));
   const readSources = stageNews.reduce((sum, n) => sum + number(n["read"]), 0);
   const failedSources = stageNews.reduce((sum, n) => sum + number(n["failed"]), 0);
-  const lastSend = data.sends[0];
+  const lastSend = data.sends.find(send => ["daily", "reenvio", "test"].includes(send.kind));
+  const history = groupHealthRuns(data.runs);
   const collectionDetail = record(collection?.detail);
   const news = stageNews.find(n => text(n["gemini"]) && text(n["gemini"]) !== "não consultado") ?? record(collectionDetail["news"]);
   const raceStages = ["youtube", "tomada"].map(stage => record(record(data.runs.find(r => r.job === "collect" && text(record(r.detail)["stage"]) === stage)?.detail)["races"]));
@@ -150,7 +153,7 @@ function HealthPage() {
         <section className={card}>
           <h2 className="font-display text-[23px]">Histórico de execuções</h2>
           {data.runs.length === 0 ? <div className="mt-4"><EmptyState title="Sem execuções" text="As próximas rotinas automáticas aparecerão aqui." /></div> : <ul className="mt-4 divide-y divide-line">
-            {data.runs.slice(0, 16).map((run) => <li key={run.id} className="py-3 grid gap-2 md:grid-cols-[minmax(0,1.2fr)_150px_130px_minmax(0,1.5fr)] md:items-center text-[12px]">
+            {history.slice(0, 16).map((run) => <li key={run.id} className="py-3 grid gap-2 md:grid-cols-[minmax(0,1.2fr)_150px_130px_minmax(0,1.5fr)] md:items-center text-[12px]">
               <span className="font-medium text-[13px]">{JOB[run.job] ?? run.job}</span>
               <span className="text-muted-foreground">{fmtDay(run.started_at, { day: "2-digit", month: "2-digit" })} · {fmtTime(run.started_at)}</span>
               <span className="inline-flex items-center gap-2"><span className={cn("w-2 h-2 rounded-full", statusTone(run.status))} />{STATUS[run.status] ?? run.status}</span>

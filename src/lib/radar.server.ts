@@ -1,4 +1,4 @@
-import { plainText } from "./official-news";
+import { cleanSummary, plainText } from "./official-news";
 import { renderDigestHtml } from "./digest-email";
 import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -13,7 +13,7 @@ export async function loadPrefs(): Promise<Preferences & { last_sent_on: string 
 export async function loadNews(limit = 100): Promise<NewsItem[]> {
   const { data, error } = await supabaseAdmin.from("news_items").select("*").order("published_at", { ascending: false }).limit(limit);
   if (error) throw error;
-  return (data ?? []).map((item) => ({ ...item, title: plainText(item.title), summary: plainText(item.summary), bullets: item.bullets.map(plainText) }));
+  return (data ?? []).map((item) => ({ ...item, title: plainText(item.title), summary: cleanSummary(item.summary), bullets: item.bullets.map(plainText) }));
 }
 
 const PROMPT = (items: NewsItem[]) =>

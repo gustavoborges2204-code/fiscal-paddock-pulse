@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CATEGORIES, NATIONAL, STATES, STATE_NAMES, stateRotation, brtParts } from "./radar";
-import { articleDetails, feedEntries, officialUrl } from "./official-news";
+import { articleDetails, cleanSummary, feedEntries, officialUrl } from "./official-news";
 import { acquireJobLease, jobPause, pauseJob } from "./jobs.server";
 import { loadNewsSources } from "./news-sources.server";
 import { GEMINI_NEWS_MODEL, SOURCE_TIMEOUT_MS, googleFailure, pageGroup } from "./collection-rules";
@@ -81,7 +81,7 @@ async function readOfficial(url: string, signal = AbortSignal.timeout(SOURCE_TIM
 function toRow(e: Extract, published: string, now: Date): Row | null {
   const date = new Date(published);
   if (!published || !officialUrl(e.url) || isNaN(date.getTime()) || date > now || now.getTime() - date.getTime() > 14 * 864e5) return null;
-  return { ...e, title: e.title.slice(0, 240), summary: e.summary.slice(0, 900), bullets: e.bullets.slice(0, 3).map((b) => b.slice(0, 240)), source: e.source.slice(0, 80),
+  return { ...e, title: e.title.slice(0, 240), summary: cleanSummary(e.summary), bullets: e.bullets.slice(0, 3).map((b) => b.slice(0, 240)), source: e.source.slice(0, 80),
     state: ([NATIONAL, ...STATES] as readonly string[]).includes(e.state) ? e.state : NATIONAL,
     category: CATEGORIES.some((c) => c.id === e.category) ? e.category : "tributario", tax: e.tax?.slice(0, 20) ?? null,
     published_at: date.toISOString(), read_minutes: Math.max(1, Math.round(e.summary.split(/\s+/).length / 60)) };

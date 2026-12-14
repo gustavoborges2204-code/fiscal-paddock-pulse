@@ -18,6 +18,16 @@ describe("daily e-mail selection", () => {
     const out = selectDigestItems(news, { states: ["BR", "SP"], categories: ["tributario"], daily_limit: 2 });
     expect(out.map((n) => n.id)).toEqual(["d", "a"]);
   });
+
+  it("puts the day's highest-impact news in the e-mail before newer low-impact items", () => {
+    const news = [
+      item({ id: "latest-low", title: "Receita promove evento", published_at: "2026-12-14T11:00:00Z" }),
+      item({ id: "important", title: "Receita publica instrução normativa com novo prazo", published_at: "2026-12-14T09:00:00Z" }),
+      item({ id: "guidance", title: "Receita esclarece dúvidas", published_at: "2026-12-14T10:00:00Z" }),
+    ];
+    const out = selectDigestWithFallback(news, { states: ["BR"], categories: ["tributario"], daily_limit: 2 }, new Date("2026-12-14T12:00:00Z"));
+    expect(out.items.map(n => n.id)).toEqual(["important", "guidance"]);
+  });
 });
 
 describe("send time", () => {

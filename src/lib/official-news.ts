@@ -6,7 +6,7 @@ export const officialUrl = (raw: string): boolean => {
   try {
     const u = new URL(raw);
     return u.protocol === "https:" && !u.username && !u.password && (!u.port || u.port === "443") &&
-      /(^|\.)(gov\.br|leg\.br|ebc\.com\.br|cfc\.org\.br|cpc\.org\.br|ifrs\.org)$/.test(u.hostname) && u.pathname.length > 1;
+      /(^|\.)(gov\.br|leg\.br|ebc\.com\.br|cfc\.org\.br|cpc\.org\.br|ifrs\.org|tributosemacucar\.com\.br)$/.test(u.hostname) && u.pathname.length > 1;
   } catch { return false; }
 };
 
@@ -20,6 +20,32 @@ export function plainText(html: string): string {
     text = decoded;
   }
   return text.replace(/\s+/g, " ").trim();
+}
+
+/** Removes feed navigation leftovers and never leaves a summary halfway through a sentence. */
+export function cleanSummary(html: string, maxLength = 900): string {
+  let text = plainText(html);
+  const leftover = text.search(/\s(?:continuar?\s+lendo|continue\s+lendo|leia\s+(?:mais|a\s+mat[eé]ria\s+completa)|not[ií]cias\s+relacionadas\s*:|veja\s+tamb[eé]m\s*:|saiba\s+mais\s*:)/i);
+  if (leftover >= 0) text = text.slice(0, leftover).trim();
+  if (text.length > maxLength) text = text.slice(0, maxLength + 1);
+  let sentenceEnd = -1;
+  let endLength = 0;
+  for (const match of text.matchAll(/[.!?](?:["'”’)\]]+)?/g)) {
+    const index = match.index;
+    if (index === undefined) continue;
+    if (match[0][0] === ".") {
+      const before = text.slice(0, index);
+      const after = text.slice(index + 1);
+      if (/\d$/.test(before) && /^\d/.test(after)) continue; // dotted dates and decimal numbers
+      if (/(?:^|\s)(?:arts?|inc|par|págs?|cap|seç|sec|vol|dra?|sra?|srta|profa?|cf|ex|ed|fls?|tel|res|proc|juiz|min|rev|adv)$/i.test(before)) continue;
+      if (/^\.{2}/.test(after) || before.endsWith(".")) continue; // an ellipsis is not a complete sentence
+    }
+    sentenceEnd = index;
+    endLength = match[0].length;
+  }
+  if (sentenceEnd >= 0) return text.slice(0, sentenceEnd + endLength).trim();
+  if (text.length > maxLength) return text.slice(0, maxLength).replace(/\s+\S*$/, "").trim();
+  return text.trim();
 }
 
 const rssItem = z.object({ title: z.coerce.string(), link: z.string(), description: z.coerce.string().optional(), "dc:date": z.string().optional(), pubDate: z.string().optional() });
