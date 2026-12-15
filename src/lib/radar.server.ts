@@ -2,7 +2,7 @@ import { cleanSummary, plainText } from "./official-news";
 import { renderDigestHtml } from "./digest-email";
 import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { brtDayStartIso, brtParts, fmtDay, MAX_DIGEST_ATTEMPTS, selectDigestWithFallback, STATE_NAMES, type NewsItem, type Preferences } from "./radar";
+import { brtDayStartIso, brtParts, fmtDay, isFiscalNews, MAX_DIGEST_ATTEMPTS, selectDigestWithFallback, STATE_NAMES, type NewsItem, type Preferences } from "./radar";
 
 export async function loadPrefs(): Promise<Preferences & { last_sent_on: string | null }> {
   const { data, error } = await supabaseAdmin.from("user_preferences").select("*").eq("id", 1).maybeSingle();
@@ -13,7 +13,7 @@ export async function loadPrefs(): Promise<Preferences & { last_sent_on: string 
 export async function loadNews(limit = 100): Promise<NewsItem[]> {
   const { data, error } = await supabaseAdmin.from("news_items").select("*").order("published_at", { ascending: false }).limit(limit);
   if (error) throw error;
-  return (data ?? []).map((item) => ({ ...item, title: plainText(item.title), summary: cleanSummary(item.summary), bullets: item.bullets.map(plainText) }));
+  return (data ?? []).map((item) => ({ ...item, title: plainText(item.title), summary: cleanSummary(item.summary), bullets: item.bullets.map(plainText) })).filter(isFiscalNews);
 }
 
 const PROMPT = (items: NewsItem[]) =>

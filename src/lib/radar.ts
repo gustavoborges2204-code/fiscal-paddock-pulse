@@ -26,8 +26,29 @@ export const STATE_NAMES: Record<string, string> = {
 export type NewsItem = {
   id: string; title: string; summary: string; bullets: string[]; source: string; url: string | null;
   state: string; category: string; tax: string | null; section: string; read_minutes: number; published_at: string;
+  /** Individual CONFAZ acts when this card represents a same-type, same-day group. */
+  acts?: NewsItem[];
 };
 export type NewsImpact = "alto" | "medio" | "baixo";
+
+const normalized = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** Fiscal official sources are always eligible, regardless of an imperfect feed category or headline. */
+export function isFiscalSource(source: string, url?: string | null): boolean {
+  const name = normalized(source);
+  if (/confaz|receita federal|\bsefaz\b|\bsef[\/]|\bsefa[\/]|secretaria (?:da|de) (?:fazenda|economia)|receita estadual|conselho federal de contabilidade|comite de pronunciamentos contabeis|\bcfc\b|\bcpc\b/.test(name)) return true;
+  try {
+    return !!url && /(?:^|\.)(?:confaz\.fazenda\.gov\.br|gov\.br|fazenda\.[a-z]{2}\.gov\.br|sefaz\.[a-z]{2}\.gov\.br|cfc\.org\.br|cpc\.org\.br)$/.test(new URL(url).hostname) && /receita|fazenda|sefaz|confaz|cfc|cpc/.test(normalized(`${new URL(url).hostname} ${source}`));
+  } catch { return false; }
+}
+
+const FISCAL_TERMS = /tribut|fiscal|imposto|\bicms\b|\bibs\b|\bcbs\b|imposto seletivo|\bpis\b|cofins|\bipi\b|\birpj\b|\birpf\b|\bcsll\b|\biss\b|simples nacional|convenio|protocolo|ajuste sinief|\bsped\b|\bnf-?e\b|\bct-?e\b|reforma tributaria|confaz|receita federal|esocial|\bfgts\b|contabil|\bcpc\b|\bcfc\b|\bifrs\b|trabalhista|previdenci/;
+/** Only tax, fiscal, accounting and labour content reaches public pages and the briefing. */
+export function isFiscalNews(n: Pick<NewsItem, "title" | "summary" | "source" | "category" | "tax" | "url">): boolean {
+  if (isFiscalSource(n.source, n.url)) return true;
+  if (!["tributario", "trabalhista", "contabil", "dou"].includes(n.category)) return false;
+  return FISCAL_TERMS.test(normalized(`${n.title} ${n.summary} ${n.tax ?? ""}`));
+}
 
 /** Deterministic practical urgency: legal changes/deadlines first, guidance next, general news last. */
 export function newsImpact(n: Pick<NewsItem, "title" | "summary" | "tax" | "category">): NewsImpact {
@@ -45,11 +66,57 @@ export type Preferences = {
   states: string[]; categories: string[]; send_time: string; daily_limit: number; emails: string[]; active: boolean;
 };
 
+type ConfazAct = { key: string; kind: "Protocolo" | "Convênio" | "Ajuste"; domain: string; number: number; year: string };
+function confazAct(n: NewsItem): ConfazAct | null {
+  if (!/confaz/i.test(n.source) || n.acts?.length) return null;
+  const match = n.title.match(/\b(protocolo|conv[eê]nio|ajuste)\s+(icms|sinief)?\s*(?:n[º°o.]?\s*)?(\d{1,4})(?:\/(\d{2,4}))?/i);
+  const rawKind = match?.[1], number = match?.[3];
+  if (!match || !rawKind || !number) return null;
+  const kind = /^protocolo/i.test(rawKind) ? "Protocolo" : /^conv/i.test(rawKind) ? "Convênio" : "Ajuste";
+  const domain = match[2]?.toUpperCase() ?? "";
+  const year = match[4] ?? "";
+  return { key: `${brtParts(new Date(n.published_at)).date}|${kind}|${domain}`, kind, domain, number: Number(number), year };
+}
+
+/** One expandable item per CONFAZ act type and Brasília day, with acts in numeric order. */
+export function groupConfazActs(news: NewsItem[]): NewsItem[] {
+  const groups = new Map<string, { act: ConfazAct; items: { item: NewsItem; number: number }[] }>();
+  for (const item of news) {
+    const act = confazAct(item);
+    if (!act) continue;
+    const group = groups.get(act.key) ?? { act, items: [] };
+    group.items.push({ item, number: act.number });
+    groups.set(act.key, group);
+  }
+  const emitted = new Set<string>();
+  return news.flatMap(item => {
+    const act = confazAct(item);
+    if (!act) return [item];
+    const group = groups.get(act.key);
+    if (!group || group.items.length < 2) return [item];
+    if (emitted.has(act.key)) return [];
+    emitted.add(act.key);
+    const acts = group.items.sort((a, b) => a.number - b.number || a.item.title.localeCompare(b.item.title)).map(entry => entry.item);
+    const first = acts[0], last = acts[acts.length - 1];
+    if (!first || !last) return [item];
+    const plural = group.act.kind === "Protocolo" ? "Protocolos" : group.act.kind === "Convênio" ? "Convênios" : "Ajustes";
+    const type = `${plural}${group.act.domain ? ` ${group.act.domain}` : ""}`;
+    const year = group.act.year || last.published_at.slice(2, 4);
+    return [{
+      ...item, id: `confaz-${act.key}`, source: "CONFAZ", url: null, bullets: [], acts,
+      title: `CONFAZ publicou ${acts.length} ${type} (${group.items[0]?.number ?? ""} a ${group.items[group.items.length - 1]?.number ?? ""}/${year})`,
+      summary: `${acts.length} atos do mesmo tipo publicados pelo CONFAZ neste dia. Abra o grupo para consultar cada ato na fonte oficial.`,
+      read_minutes: acts.reduce((sum, actItem) => sum + actItem.read_minutes, 0),
+    }];
+  });
+}
+
 /** Picks items honouring states, themes and the daily limit; e-mail can prioritize practical impact. */
 export function selectDigestItems(news: NewsItem[], prefs: Pick<Preferences, "states" | "categories" | "daily_limit">, prioritizeImpact = false): NewsItem[] {
   const wantsDou = prefs.categories.includes("dou");
   const impactRank = { alto: 0, medio: 1, baixo: 2 };
-  return news
+  return groupConfazActs(news)
+    .filter(isFiscalNews)
     .filter((n) => prefs.states.includes(n.state))
     .filter((n) => prefs.categories.includes(n.category) || (wantsDou && n.source === "Diário Oficial da União"))
     .sort((a, b) => prioritizeImpact && impactRank[newsImpact(a)] !== impactRank[newsImpact(b)]
@@ -70,7 +137,7 @@ export const FISCAL_FILTERS: FiscalFilter[] = [
 
 /** Which fiscal news a Tributário filter keeps. */
 export function fiscalMatches(n: NewsItem, f: string): boolean {
-  if (n.category !== "tributario") return false;
+  if (!isFiscalNews(n)) return false;
   if (f === "todos") return true;
   if (f === "reforma") return n.tax === "IBS" || n.tax === "CBS" || /reforma/i.test(n.title);
   return n.state === f;
@@ -179,5 +246,8 @@ export function isWantedRace(series: string, title: string, origin?: { source: s
   }
   // Positive race signal is required on every source, not just general sports channels.
   const headline = title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  return /\bcorridas?\b|\brace\b|racing|\betapa\b|\bgp\b|grand prix|\beprix\b|e-prix|\bprova\b|24\s*h|6\s*h|1000\s*(km|milhas)|500\s*milhas/.test(headline);
+  if (/\bcorridas?\b|\brace\b|racing|\betapa\b|\bgp\b|grand prix|\beprix\b|e-prix|\bprova\b|nascar|stock car|endurance|\bimsa\b|24\s*h|6\s*h|1000\s*(km|milhas)|500\s*milhas/.test(headline)) return true;
+  const genericChampionship = /\bseries\b|circuito|campeonato|\bcopa\b|\bcup\b|\bt[1-5]\b|temporada/.test(headline);
+  const motorsport = /nascar|stock car|formula|\bf[1-4]\b|indy|kart|truck|\btcr\b|\bgt[34]\b|porsche|ferrari|lamborghini|mclaren|hypercar|lmdh|lmgt|\bwec\b|rally|velocidade|automobilismo|\brace\b|racing|corrida/.test(normalized(`${series} ${title}`));
+  return genericChampionship && motorsport;
 }

@@ -67,6 +67,7 @@ function HealthPage() {
   const history = groupHealthRuns(data.runs);
   const collectionDetail = record(collection?.detail);
   const news = stageNews.find(n => text(n["gemini"]) && text(n["gemini"]) !== "não consultado") ?? record(collectionDetail["news"]);
+  const nvidia = stageNews.map(n => text(n["nvidia"])).find(status => status && status !== "não consultado") ?? text(record(collectionDetail["news"])["nvidia"]);
   const raceStages = ["youtube", "tomada"].map(stage => record(record(data.runs.find(r => r.job === "collect" && text(record(r.detail)["stage"]) === stage)?.detail)["races"]));
   const races = { saved: raceStages.reduce((sum, r) => sum + number(r["saved"]), 0), errors: raceStages.flatMap(r => stringList(r["errors"])) };
   const staleRunning = collection?.status === "running" && Date.now() - new Date(collection.started_at).getTime() > 10 * 60_000;
@@ -105,6 +106,7 @@ function HealthPage() {
                <p className="text-[13px] mt-1">{readSources} fontes lidas com sucesso · {failedSources} com erro</p>
               <p className="text-[12px] text-muted-foreground mt-1 break-words">Fonte usada: {engine}</p>
               {text(news["gemini"]) ? <p className="text-[12px] text-muted-foreground mt-1 break-words">Gemini: {text(news["gemini"])}{collectionDetail["manual"] ? " · coleta manual" : ""}</p> : null}
+              {nvidia ? <p className="text-[12px] text-muted-foreground mt-1 break-words">NVIDIA (reserva): {nvidia}</p> : null}
             </> : <p className="text-[13px] text-muted-foreground mt-3">Nenhuma coleta registrada ainda.</p>}
           </section>
 

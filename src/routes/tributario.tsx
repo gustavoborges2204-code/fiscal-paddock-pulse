@@ -6,8 +6,9 @@ import { refreshNews } from "@/lib/radar.functions";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { Badge, Chip, EmptyState, Shell } from "@/components/radar/Shell";
+import { ConfazActs } from "@/components/radar/ConfazActs";
 import { newsQuery, prefsQuery } from "@/lib/queries";
-import { FISCAL_FILTERS, fiscalMatches, fmtDay, fmtTime, STATE_NAMES, type NewsItem } from "@/lib/radar";
+import { FISCAL_FILTERS, fiscalMatches, fmtDay, fmtTime, groupConfazActs, STATE_NAMES } from "@/lib/radar";
 
 export const Route = createFileRoute("/tributario")({
   validateSearch: zodValidator(z.object({ f: fallback(z.string(), "todos").default("todos") })),
@@ -41,8 +42,9 @@ function Fiscal() {
     },
     onError: () => toast.error("Não consegui atualizar agora. Tente de novo em instantes."),
   });
-  const fiscal = news.filter((n) => n.category === "tributario");
-  const list = news.filter((n) => fiscalMatches(n, f));
+  const grouped = groupConfazActs(news);
+  const fiscal = grouped.filter((n) => fiscalMatches(n, "todos"));
+  const list = grouped.filter((n) => fiscalMatches(n, f));
   const [lead, second, ...rest] = list;
   const now = new Date().toISOString();
   const last = news[0]?.published_at;
@@ -95,6 +97,7 @@ function Fiscal() {
                 </li>
               ))}
             </ul>
+            <ConfazActs item={lead} />
           </article>
         )}
         {second && (
@@ -105,9 +108,16 @@ function Fiscal() {
             </h2>
             <p className="text-[14px] text-muted-foreground mt-3 leading-relaxed">{second.summary}</p>
             <p className="text-[12px] text-muted-foreground mt-3">Publicado em {fmtDay(second.published_at, { day: "numeric", month: "short", year: "numeric" })} · {second.source}</p>
+            <ConfazActs item={second} />
           </article>
         )}
-        {rest.map((n) => (
+        {rest.map((n) => n.acts?.length ? (
+          <article key={n.id} className="bg-card border border-line rounded-[14px] px-4 md:px-8 py-5">
+            <p className="text-[11px] text-sage font-medium">{STATE_NAMES[n.state]}{n.tax ? ` · ${n.tax}` : ""} <span className="text-muted-foreground">· {fmtDay(n.published_at, { day: "numeric", month: "short", year: "numeric" })} · {n.source}</span></p>
+            <h3 className="font-display text-[20px] leading-[1.3] mt-1">{n.title}</h3>
+            <ConfazActs item={n} />
+          </article>
+        ) : (
           <a
             key={n.id}
             href={n.url ?? "#"}

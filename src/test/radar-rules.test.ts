@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { googleCalendarUrl, isDigestDue, selectDigestItems, type NewsItem } from "@/lib/radar";
 
 const item = (o: Partial<NewsItem>): NewsItem => ({
-  id: Math.random().toString(), title: "t", summary: "", bullets: [], source: "x", url: null, state: "BR",
+  id: Math.random().toString(), title: "ICMS — notícia tributária", summary: "", bullets: [], source: "x", url: null, state: "BR",
   category: "tributario", tax: null, section: "", read_minutes: 2, published_at: "2026-11-27T10:00:00Z", ...o,
 });
 
@@ -21,9 +21,9 @@ describe("daily e-mail selection", () => {
 
   it("puts the day's highest-impact news in the e-mail before newer low-impact items", () => {
     const news = [
-      item({ id: "latest-low", title: "Receita promove evento", published_at: "2026-12-14T11:00:00Z" }),
-      item({ id: "important", title: "Receita publica instrução normativa com novo prazo", published_at: "2026-12-14T09:00:00Z" }),
-      item({ id: "guidance", title: "Receita esclarece dúvidas", published_at: "2026-12-14T10:00:00Z" }),
+      item({ id: "latest-low", source: "Receita Federal", title: "Receita promove evento", published_at: "2026-12-14T11:00:00Z" }),
+      item({ id: "important", source: "Receita Federal", title: "Receita publica instrução normativa com novo prazo", published_at: "2026-12-14T09:00:00Z" }),
+      item({ id: "guidance", source: "Receita Federal", title: "Receita esclarece dúvidas", published_at: "2026-12-14T10:00:00Z" }),
     ];
     const out = selectDigestWithFallback(news, { states: ["BR"], categories: ["tributario"], daily_limit: 2 }, new Date("2026-12-14T12:00:00Z"));
     expect(out.items.map(n => n.id)).toEqual(["important", "guidance"]);
@@ -64,6 +64,8 @@ describe("broadcast collection window", () => {
 import { isWantedRace, MOTO1000_CHANNEL_ID } from "@/lib/radar";
 describe("isWantedRace", () => {
   it("keeps races", () => expect(isWantedRace("Fórmula 1", "GP do Catar: Corrida")).toBe(true));
+  it("keeps the CRAV TV Nascar Series circuit broadcast", () => expect(isWantedRace("CRAV TV", "🏁Auto Mecânica Parma Nascar Series - Vorc Series - Circuito de Jacarepagua T5/2026🔥🏁", { source: "youtube", channelId: "UCcravtv000000000000000" })).toBe(true));
+  it("does not mistake a football cup for motorsport", () => expect(isWantedRace("Jovem Pan Esportes", "Copa do Brasil — Flamengo x Palmeiras ao vivo", { source: "youtube", channelId: "UCsports0000000000000000" })).toBe(false));
   it("drops free practice", () => expect(isWantedRace("Fórmula 1", "GP do Catar: Treino Livre 2")).toBe(false));
   it("drops qualifying", () => expect(isWantedRace("Grande Prêmio", "F1 NO CATAR: ASSISTA À CLASSIFICAÇÃO")).toBe(false));
   it("drops motorcycle racing", () => expect(isWantedRace("Moto2", "GP de Valência — Corrida")).toBe(false));
@@ -90,7 +92,7 @@ describe("isWantedRace", () => {
   });
 });
 
-import { FISCAL_FILTERS, fiscalMatches, stateRotation, STATES, NATIONAL } from "@/lib/radar";
+import { FISCAL_FILTERS, fiscalMatches, stateRotation, STATES, NATIONAL, groupConfazActs, isFiscalNews } from "@/lib/radar";
 describe("Tributário filters", () => {
   it("offer every one of the 27 states plus Federal, Todos and Reforma", () => {
     const ids = FISCAL_FILTERS.map((f) => f.id);
@@ -116,6 +118,49 @@ describe("Tributário filters", () => {
     expect(fiscalMatches(item({ title: "Governo detalha a reforma do IBS" }), "reforma")).toBe(true);
     expect(fiscalMatches(item({ tax: "ICMS", title: "Alíquota cheia" }), "reforma")).toBe(false);
     expect(fiscalMatches(item({ category: "economia" }), "todos")).toBe(false);
+  });
+});
+
+describe("fiscal relevance", () => {
+  it("drops general economy even when the feed labels it as tributário", () => {
+    expect(isFiscalNews(item({ source: "Agência Brasil", title: "Câmbio, bets e aeroportos movimentam o dia", summary: "O aplicativo da Caixa também foi atualizado." }))).toBe(false);
+  });
+  it("keeps tax, accounting and labour keywords", () => {
+    expect(isFiscalNews(item({ title: "PIS e Cofins têm nova orientação" }))).toBe(true);
+    expect(isFiscalNews(item({ category: "contabil", title: "CPC publica novo pronunciamento contábil" }))).toBe(true);
+    expect(isFiscalNews(item({ category: "trabalhista", title: "eSocial e FGTS mudam obrigação" }))).toBe(true);
+  });
+  it("always keeps official fiscal sources", () => {
+    expect(isFiscalNews(item({ source: "SEFAZ/PE", title: "Comunicado institucional", category: "economia" }))).toBe(true);
+    expect(isFiscalNews(item({ source: "Conselho Federal de Contabilidade", title: "Evento institucional", category: "economia" }))).toBe(true);
+  });
+  it("also removes general economy from the daily briefing", () => {
+    const out = selectDigestItems([
+      item({ id: "general", source: "Agência Brasil", title: "Câmbio e aeroportos", summary: "Economia geral." }),
+      item({ id: "tax", title: "Receita Federal publica novo prazo para SPED" }),
+    ], { states: ["BR"], categories: ["tributario"], daily_limit: 5 });
+    expect(out.map(n => n.id)).toEqual(["tax"]);
+  });
+});
+
+describe("CONFAZ groups", () => {
+  it("groups the same act type and day in numeric order with every link", () => {
+    const grouped = groupConfazActs([
+      item({ id: "156", source: "CONFAZ", title: "Protocolo ICMS 156/26", url: "https://www.confaz.fazenda.gov.br/156", published_at: "2026-12-14T12:00:00Z" }),
+      item({ id: "129", source: "CONFAZ", title: "Protocolo ICMS 129/26", url: "https://www.confaz.fazenda.gov.br/129", published_at: "2026-12-14T10:00:00Z" }),
+    ]);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0]?.title).toBe("CONFAZ publicou 2 Protocolos ICMS (129 a 156/26)");
+    expect(grouped[0]?.acts?.map(act => act.id)).toEqual(["129", "156"]);
+    expect(grouped[0]?.acts?.[0]?.url).toBe("https://www.confaz.fazenda.gov.br/129");
+  });
+  it("does not merge different act types or days", () => {
+    const grouped = groupConfazActs([
+      item({ id: "p", source: "CONFAZ", title: "Protocolo ICMS 129/26", published_at: "2026-12-14T10:00:00Z" }),
+      item({ id: "c", source: "CONFAZ", title: "Convênio ICMS 130/26", published_at: "2026-12-14T10:00:00Z" }),
+      item({ id: "next", source: "CONFAZ", title: "Protocolo ICMS 131/26", published_at: "2026-12-15T10:00:00Z" }),
+    ]);
+    expect(grouped).toHaveLength(3);
   });
 });
 

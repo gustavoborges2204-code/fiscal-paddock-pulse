@@ -4,6 +4,7 @@ import { useIsOwner } from "@/hooks/use-owner";
 import { DigestAlert } from "@/components/radar/DigestAlert";
 import { Badge, EmptyState, SectionTitle, Shell } from "@/components/radar/Shell";
 import { RaceRow } from "@/components/radar/RaceRow";
+import { ConfazActs } from "@/components/radar/ConfazActs";
 import { alertQuery, newsQuery, ownerPrefsQuery, prefsQuery, racesQuery } from "@/lib/queries";
 import { fmtDay, fmtWeekday, selectDigestItems, STATE_NAMES } from "@/lib/radar";
 
@@ -67,6 +68,7 @@ function Today() {
               <h1 className="font-display text-[30px] md:text-[38px] leading-[1.12] font-medium tracking-[-0.01em] mt-6 max-w-[460px] text-balance">{lead.title}</h1>
               <div className="w-12 h-px bg-bronze my-7" />
               <p className="font-display text-[18px] leading-[1.6] text-ink/80 max-w-[580px]">{lead.summary}</p>
+              <ConfazActs item={lead} />
               <div className="flex gap-6 mt-7 text-[12px]">
                 <span className="text-muted-foreground">Publicado em {fmtDay(lead.published_at, { day: "numeric", month: "short", year: "numeric" })} · {lead.read_minutes} min de leitura</span>
                 {lead.url && (
@@ -84,6 +86,7 @@ function Today() {
                 <h2 className="font-display text-[21px] leading-[1.35] mt-1.5">
                   {n.url ? <a href={n.url} target="_blank" rel="noreferrer" className="hover:text-bronze">{n.title}</a> : n.title}
                 </h2>
+                <ConfazActs item={n} />
               </div>
               <span className="text-[12px] text-muted-foreground pt-6 whitespace-nowrap">{n.read_minutes} min de leitura</span>
             </article>
