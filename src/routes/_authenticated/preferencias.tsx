@@ -9,7 +9,7 @@ import { Chip, Shell } from "@/components/radar/Shell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { alertQuery, ownerPrefsQuery as prefsQuery, sendsQuery } from "@/lib/queries";
 import { savePrefs, sendTestEmail } from "@/lib/radar.functions";
-import { CATEGORIES, DAILY_LIMITS, fmtDay, fmtTime, NATIONAL, SEND_HOURS, STATES, type Preferences } from "@/lib/radar";
+import { CATEGORIES, DAILY_LIMITS, defaultRecipientSections, fmtDay, fmtTime, NATIONAL, sectionsForRecipient, SEND_HOURS, STATES, type DigestSection, type Preferences } from "@/lib/radar";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/preferencias")({
@@ -70,11 +70,16 @@ function PrefsPage() {
   });
 
   const addEmail = () => {
-    const v = newEmail.trim();
+    const v = newEmail.trim().toLowerCase();
     if (!z.string().email().safeParse(v).success) return toast.error("Digite um e-mail válido");
     if (p.emails.includes(v)) return setNewEmail("");
-    setP({ ...p, emails: [...p.emails, v] });
+    setP({ ...p, emails: [...p.emails, v], recipient_sections: { ...p.recipient_sections, [v]: defaultRecipientSections(v) } });
     setNewEmail("");
+  };
+  const toggleSection = (email: string, section: DigestSection) => {
+    const current = sectionsForRecipient(p, email);
+    const next = current.includes(section) ? current.filter((item) => item !== section) : [...current, section];
+    if (next.length) setP({ ...p, recipient_sections: { ...p.recipient_sections, [email]: next } });
   };
   const ufCount = p.states.filter((s) => s !== NATIONAL).length;
   const geoTitle = `${p.states.includes(NATIONAL) ? "Nacional" : "Só estados"}${ufCount ? ` + ${ufCount} ${ufCount === 1 ? "estado" : "estados"}` : ""}`;
@@ -156,9 +161,19 @@ function PrefsPage() {
             <p className={big}>{p.emails.length} {p.emails.length === 1 ? "e-mail" : "e-mails"}</p>
             <ul className="mt-4 space-y-2">
               {p.emails.map((e) => (
-                <li key={e} className="h-10 px-4 rounded-full border border-line flex items-center gap-2 text-[13px]">
-                  <span className="truncate min-w-0 flex-1">{e}</span>
-                  <button type="button" aria-label={`Remover ${e}`} onClick={() => setP({ ...p, emails: p.emails.filter((x) => x !== e) })} className="text-muted-foreground hover:text-destructive shrink-0">×</button>
+                <li key={e} className="px-4 py-3 rounded-[14px] border border-line text-[13px]">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate min-w-0 flex-1">{e}</span>
+                    <button type="button" aria-label={`Remover ${e}`} onClick={() => {
+                      const sections = { ...p.recipient_sections };
+                      delete sections[e];
+                      setP({ ...p, emails: p.emails.filter((x) => x !== e), recipient_sections: sections });
+                    }} className="text-muted-foreground hover:text-destructive shrink-0">×</button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 mt-3" aria-label={`Seções de ${e}`}>
+                    <Chip active={sectionsForRecipient(p, e).includes("tributario")} onClick={() => toggleSection(e, "tributario")} className="h-8 px-3 text-[12px]">Tributário</Chip>
+                    <Chip active={sectionsForRecipient(p, e).includes("automobilismo")} onClick={() => toggleSection(e, "automobilismo")} className="h-8 px-3 text-[12px]">Automobilismo</Chip>
+                  </div>
                 </li>
               ))}
             </ul>

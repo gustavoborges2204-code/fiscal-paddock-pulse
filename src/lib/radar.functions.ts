@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { CATEGORIES, isWantedRace, NATIONAL, STATES } from "./radar";
+import { CATEGORIES, NATIONAL, STATES } from "./radar";
 import { requireOwner } from "./owner-middleware";
 import { newsSourceSchema } from "./news-source-schema";
 
@@ -10,32 +10,22 @@ export const getNews = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 export const getRaces = createServerFn({ method: "GET" }).handler(async () => {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const since = new Date(Date.now() - 3 * 3600_000).toISOString();
-  const { data, error } = await supabaseAdmin.from("race_events").select("*").gte("starts_at", since).order("starts_at").limit(100);
-  if (error) throw error;
-  const { data: sources, error: sourceError } = await supabaseAdmin.from("youtube_sources").select("id, name, channel_id, active");
-  if (sourceError) throw sourceError;
-  return (data ?? []).flatMap((r) => {
-    const source = r.source === "youtube" ? sources?.find((s) => s.id === r.youtube_source_id) : null;
-    if (r.source === "youtube" && !source?.active) return [];
-    if (!isWantedRace(r.series, r.title, { source: r.source, channelId: source?.channel_id ?? null })) return [];
-    return [{ ...r, channel: source ? `YouTube · ${source.name}` : r.channel, series: source?.name ?? r.series }];
-  });
+  const { loadRaces } = await import("./paddock.server");
+  return loadRaces();
 });
 
 export const getPrefs = createServerFn({ method: "GET" }).handler(async () => {
   const { loadPrefs } = await import("./radar.server");
   const { states, categories, send_time, daily_limit, emails, active } = await loadPrefs();
-  // Public pages never receive the recipient addresses.
+  // Public pages never receive recipient addresses or their section choices.
   void emails;
-  return { states, categories, send_time, daily_limit, emails: [] as string[], active };
+  return { states, categories, send_time, daily_limit, emails: [] as string[], recipient_sections: {}, active };
 });
 
 export const getOwnerPrefs = createServerFn({ method: "GET" }).middleware([requireOwner]).handler(async () => {
   const { loadPrefs } = await import("./radar.server");
-  const { states, categories, send_time, daily_limit, emails, active } = await loadPrefs();
-  return { states, categories, send_time, daily_limit, emails, active };
+  const { states, categories, send_time, daily_limit, emails, active, recipient_sections } = await loadPrefs();
+  return { states, categories, send_time, daily_limit, emails, active, recipient_sections };
 });
 
 const prefsSchema = z.object({
@@ -44,8 +34,9 @@ const prefsSchema = z.object({
   send_time: z.string().regex(/^([01]\d|2[0-3]):00$/),
   daily_limit: z.number().int().min(1).max(20),
   emails: z.array(z.string().trim().email().max(255)).max(10),
+  recipient_sections: z.record(z.string().email(), z.array(z.enum(["tributario", "automobilismo"])).min(1).max(2)),
   active: z.boolean(),
-});
+}).refine(prefs => prefs.emails.every(email => prefs.recipient_sections[email]?.length), { message: "Escolha ao menos uma seção para cada destinatário" });
 
 export const savePrefs = createServerFn({ method: "POST" }).middleware([requireOwner])
   .inputValidator((d) => prefsSchema.parse(d))

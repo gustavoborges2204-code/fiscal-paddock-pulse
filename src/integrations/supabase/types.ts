@@ -243,6 +243,7 @@ export type Database = {
           emails: string[]
           id: number
           last_sent_on: string | null
+          recipient_sections: NonNullable<Json>
           send_time: string
           states: string[]
           updated_at: string
@@ -255,6 +256,7 @@ export type Database = {
           emails?: string[]
           id?: number
           last_sent_on?: string | null
+          recipient_sections?: NonNullable<Json>
           send_time?: string
           states?: string[]
           updated_at?: string
@@ -266,6 +268,7 @@ export type Database = {
           emails?: string[]
           id?: number
           last_sent_on?: string | null
+          recipient_sections?: NonNullable<Json>
           send_time?: string
           states?: string[]
           updated_at?: string

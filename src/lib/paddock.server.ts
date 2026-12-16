@@ -133,6 +133,21 @@ export async function collectTomadaDeTempo(now = new Date()): Promise<{ rows: Ro
   }
 }
 
+/** Upcoming eligible broadcasts from active sources, shared by the public grid and e-mail. */
+export async function loadRaces(now = new Date()) {
+  const since = new Date(now.getTime() - 3 * 3600_000).toISOString();
+  const { data, error } = await supabaseAdmin.from("race_events").select("*").gte("starts_at", since).order("starts_at").limit(100);
+  if (error) throw error;
+  const { data: sources, error: sourceError } = await supabaseAdmin.from("youtube_sources").select("id, name, channel_id, active");
+  if (sourceError) throw sourceError;
+  return (data ?? []).flatMap((race) => {
+    const source = race.source === "youtube" ? sources?.find((s) => s.id === race.youtube_source_id) : null;
+    if (race.source === "youtube" && !source?.active) return [];
+    if (!isWantedRace(race.series, race.title, { source: race.source, channelId: source?.channel_id ?? null })) return [];
+    return [{ ...race, channel: source ? `YouTube · ${source.name}` : race.channel, series: source?.name ?? race.series }];
+  });
+}
+
 export async function collectRaces(now = new Date(), stage: "youtube" | "tomada" = "youtube") {
   const { acquireJobLease, startJobRun, sweepStaleRuns } = await import("./jobs.server");
   await sweepStaleRuns("collect");

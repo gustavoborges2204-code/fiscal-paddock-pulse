@@ -1,0 +1,1 @@
+ALTER TABLE public.user_preferences ADD COLUMN recipient_sections jsonb NOT NULL DEFAULT '{}'::jsonb;

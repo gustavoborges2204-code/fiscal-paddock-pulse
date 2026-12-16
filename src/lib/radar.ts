@@ -62,9 +62,23 @@ export type RaceEvent = {
   id: string; series: string; title: string; modality: string; starts_at: string;
   duration_minutes: number; channel: string; stream_url: string | null;
 };
+export type DigestSection = "tributario" | "automobilismo";
 export type Preferences = {
   states: string[]; categories: string[]; send_time: string; daily_limit: number; emails: string[]; active: boolean;
+  recipient_sections: Record<string, DigestSection[]>;
 };
+
+/** New and previously unconfigured recipients keep the existing fiscal-only briefing. */
+export function defaultRecipientSections(email: string): DigestSection[] {
+  return email.trim().toLowerCase() === "gustavoborges2204@gmail.com" ? ["tributario", "automobilismo"] : ["tributario"];
+}
+
+export function sectionsForRecipient(prefs: Pick<Preferences, "recipient_sections">, email: string): DigestSection[] {
+  const normalizedEmail = email.trim().toLowerCase();
+  const saved = Object.entries(prefs.recipient_sections).find(([key]) => key.toLowerCase() === normalizedEmail)?.[1];
+  const valid = saved?.filter((section): section is DigestSection => section === "tributario" || section === "automobilismo") ?? [];
+  return valid.length ? [...new Set(valid)] : defaultRecipientSections(email);
+}
 
 type ConfazAct = { key: string; kind: "Protocolo" | "Convênio" | "Ajuste"; domain: string; number: number; year: string };
 function confazAct(n: NewsItem): ConfazAct | null {

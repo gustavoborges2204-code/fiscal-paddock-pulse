@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { renderDigestHtml } from "@/lib/digest-email";
-import { newsImpact, type NewsItem } from "@/lib/radar";
+import { renderDigestHtml, renderRecipientDigest } from "@/lib/digest-email";
+import { newsImpact, sectionsForRecipient, type NewsItem, type Preferences, type RaceEvent } from "@/lib/radar";
 import { OFFICIAL_FEEDS, OFFICIAL_PAGES, officialPageBatch } from "@/lib/official-sources";
 import { officialUrl } from "@/lib/official-news";
 
@@ -27,6 +27,41 @@ describe("daily e-mail layout", () => {
   });
 });
 
+describe("sections by recipient", () => {
+  const race: RaceEvent = { id: "race-1", series: "Stock Car", title: "Stock Car — Corrida em Interlagos", modality: "real", starts_at: "2026-12-06T16:00:00Z", duration_minutes: 120, channel: "YouTube · Stock Car", stream_url: "https://www.youtube.com/watch?v=corrida123" };
+  const prefs: Preferences = {
+    states: ["BR"], categories: ["tributario"], send_time: "07:00", daily_limit: 5, active: true,
+    emails: ["gustavoborges2204@gmail.com", "fiscal@a2f.ind.br"],
+    recipient_sections: { "gustavoborges2204@gmail.com": ["tributario", "automobilismo"], "fiscal@a2f.ind.br": ["tributario"] },
+  };
+  const now = new Date("2026-12-06T12:00:00Z");
+
+  it("uses the requested defaults and keeps other recipients fiscal-only", () => {
+    expect(sectionsForRecipient(prefs, "gustavoborges2204@gmail.com")).toEqual(["tributario", "automobilismo"]);
+    expect(sectionsForRecipient(prefs, "fiscal@a2f.ind.br")).toEqual(["tributario"]);
+    expect(sectionsForRecipient(prefs, "outro@example.com")).toEqual(["tributario"]);
+  });
+
+  it("gives Gustavo both sections and fiscal@a2f.ind.br only fiscal news", () => {
+    const owner = renderRecipientDigest([item()], [race], "Resumo fiscal.", now, prefs, "gustavoborges2204@gmail.com");
+    const fiscal = renderRecipientDigest([item()], [race], "Resumo fiscal.", now, prefs, "fiscal@a2f.ind.br");
+    expect(owner).toContain("PRÓXIMAS TRANSMISSÕES");
+    expect(owner).toContain("Stock Car — Corrida em Interlagos");
+    expect(owner).toContain("Receita publica instrução normativa");
+    expect(fiscal).toContain("Receita publica instrução normativa");
+    expect(fiscal).not.toContain("PRÓXIMAS TRANSMISSÕES");
+    expect(fiscal).not.toContain("Stock Car — Corrida em Interlagos");
+  });
+
+  it("omits fiscal content for an Automobilismo-only recipient", () => {
+    const racingPrefs = { ...prefs, recipient_sections: { "fiscal@a2f.ind.br": ["automobilismo"] as ("tributario" | "automobilismo")[] } };
+    const html = renderRecipientDigest([item()], [race], "Resumo fiscal.", now, racingPrefs, "fiscal@a2f.ind.br");
+    expect(html).toContain("Stock Car — Corrida em Interlagos");
+    expect(html).not.toContain("RESUMO DO DIA");
+    expect(html).not.toContain("Receita publica instrução normativa");
+  });
+});
+
 describe("fixed official sources", () => {
   it("keeps RSS and direct official pages without AI", () => {
     expect(OFFICIAL_FEEDS.length).toBeGreaterThanOrEqual(5);
@@ -43,5 +78,12 @@ describe("fixed official sources", () => {
   it("includes fixed accounting sources from CFC, CPC, DREI and IFRS", () => {
     const names = [...OFFICIAL_FEEDS, ...OFFICIAL_PAGES].map((s) => s.name);
     for (const name of ["Conselho Federal de Contabilidade", "Comitê de Pronunciamentos Contábeis", "DREI", "IFRS Foundation"]) expect(names).toContain(name);
+  });
+  it("labels the São Paulo, Rio de Janeiro and Bahia pages with the correct state", () => {
+    for (const state of ["SP", "RJ", "BA"]) {
+      const source = OFFICIAL_PAGES.find(page => page.name === `SEFAZ/${state}`);
+      expect(source?.state).toBe(state);
+      expect(source?.kind).toBe("Página");
+    }
   });
 });

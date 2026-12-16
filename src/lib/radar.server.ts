@@ -1,13 +1,15 @@
 import { cleanSummary, plainText } from "./official-news";
-import { renderDigestHtml } from "./digest-email";
 import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { brtDayStartIso, brtParts, fmtDay, isFiscalNews, MAX_DIGEST_ATTEMPTS, selectDigestWithFallback, STATE_NAMES, type NewsItem, type Preferences } from "./radar";
+import { brtDayStartIso, brtParts, fmtDay, isFiscalNews, MAX_DIGEST_ATTEMPTS, sectionsForRecipient, selectDigestWithFallback, STATE_NAMES, type DigestSection, type NewsItem, type Preferences } from "./radar";
+import { renderRecipientDigest } from "./digest-email";
 
 export async function loadPrefs(): Promise<Preferences & { last_sent_on: string | null }> {
   const { data, error } = await supabaseAdmin.from("user_preferences").select("*").eq("id", 1).maybeSingle();
   if (error) throw error;
-  return data ?? { states: ["BR"], categories: ["tributario"], send_time: "08:00", daily_limit: 5, emails: [], active: true, last_sent_on: null };
+  const prefs = data ?? { states: ["BR"], categories: ["tributario"], send_time: "08:00", daily_limit: 5, emails: [], active: true, recipient_sections: {}, last_sent_on: null };
+  const savedSections = prefs.recipient_sections as Record<string, DigestSection[]>;
+  return { ...prefs, recipient_sections: Object.fromEntries(prefs.emails.map(email => [email, sectionsForRecipient({ recipient_sections: savedSections }, email)])) };
 }
 
 export async function loadNews(limit = 100): Promise<NewsItem[]> {
@@ -132,16 +134,36 @@ export async function runDigest(kind: "test" | "daily" | "reenvio", now = new Da
     let html = "", engine = "nenhum", itemCount = 0, fallback = false;
     let status = "enviado", detail = `Enviado pelo Gmail para ${prefs.emails.length} destinatário(s).`;
     try {
-      const news = await loadNews(200);
-      const selection = selectDigestWithFallback(news, prefs, now);
+      if (!prefs.emails.length) throw new Error("Nenhum destinatário cadastrado");
+      const wantsNews = prefs.emails.some(email => sectionsForRecipient(prefs, email).includes("tributario"));
+      const wantsRaces = prefs.emails.some(email => sectionsForRecipient(prefs, email).includes("automobilismo"));
+      const news = wantsNews ? await loadNews(200) : [];
+      const selection = wantsNews ? selectDigestWithFallback(news, prefs, now) : { items: [], fallback: false };
       itemCount = selection.items.length;
       fallback = selection.fallback;
-      const intro = await writeIntro(selection.items, kind === "test");
+      const intro = wantsNews ? await writeIntro(selection.items, kind === "test") : { text: "", engine: "nenhum" };
       engine = intro.engine;
-      html = renderDigestHtml(selection.items, `${fallback ? "Sem novidades hoje; confira os destaques recentes ainda disponíveis. " : ""}${intro.text}`, now);
-      if (!prefs.emails.length) throw new Error("Nenhum destinatário cadastrado");
+      const introText = `${fallback ? "Sem novidades hoje; confira os destaques recentes ainda disponíveis. " : ""}${intro.text}`;
+      const races = wantsRaces ? await (await import("./paddock.server")).loadRaces(now) : [];
+      const deliveries = prefs.emails.map(email => ({ email, html: renderRecipientDigest(selection.items, races, introText, now, prefs, email) }));
+      html = deliveries.find(delivery => delivery.email.toLowerCase() === "gustavoborges2204@gmail.com")?.html ?? deliveries[0]?.html ?? "";
       const subject = `${kind === "test" ? "[Teste] " : ""}Radar & Paddock — briefing de ${fmtDay(now.toISOString(), { day: "numeric", month: "long" })}`;
-      await sendGmail(prefs.emails, subject, html);
+      const failures: string[] = [];
+      let delivered = 0, uncertain = false;
+      for (const delivery of deliveries) {
+        try {
+          await sendGmail([delivery.email], subject, delivery.html);
+          delivered++;
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          uncertain ||= message.includes("resultado incerto");
+          failures.push(message);
+        }
+      }
+      if (failures.length) {
+        if (delivered || uncertain) throw new Error("Envio parcial ou resultado incerto; confira o Gmail antes de reenviar para evitar duplicidade.");
+        throw new Error(failures.join(" | "));
+      }
     } catch (e) {
       detail = e instanceof Error ? e.message : "Falha ao preparar ou enviar o briefing";
       status = detail.includes("resultado incerto") ? "resultado_incerto" : kind !== "test" && attempt >= MAX_DIGEST_ATTEMPTS ? "falha_definitiva" : "erro";
