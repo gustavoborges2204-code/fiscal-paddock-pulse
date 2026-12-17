@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunks, collectionAlertDue, googleFailure, hasTwoCollectionFailures, pageGroup, SOURCE_TIMEOUT_MS, STALE_RUN_MS } from '@/lib/collection-rules';
+import { chunks, collectionAlertDue, googleFailure, hasTwoCollectionFailures, pageGroup, sourceRefusalPause, SOURCE_TIMEOUT_MS, STALE_RUN_MS } from '@/lib/collection-rules';
 import { newsSourceSchema } from '@/lib/news-source-schema';
 import { feedEntries } from '@/lib/official-news';
 
@@ -24,9 +24,14 @@ describe('bounded collections', () => {
     expect(bad.kind).toBe('erro na requisição'); expect(bad.message).toContain('Unsupported field thinkingBudget');
     expect(bad.message).not.toContain('secret-test-key');
   });
-  it('keeps model and quota errors distinct', () => {
+  it('keeps model and quota errors distinct and omits the quota JSON', () => {
     expect(googleFailure(404, 'Model not found').kind).toBe('modelo indisponível');
-    expect(googleFailure(429, 'Search Queries per day').kind).toBe('cota esgotada');
+    expect(googleFailure(429, '{"error":{"message":"Search Queries per day"}}')).toEqual({ kind: 'cota esgotada', message: 'cota Gemini esgotada' });
+  });
+  it('pauses only access refusals for six hours', () => {
+    const now = new Date('2026-12-17T00:00:00Z');
+    for (const status of [401, 403, 429, 526]) expect(sourceRefusalPause(status, now)).toBe('2026-12-17T06:00:00.000Z');
+    for (const status of [404, 500, undefined]) expect(sourceRefusalPause(status, now)).toBeNull();
   });
   it('reads Atom without replacing publication with updated time', () => {
     const rows = feedEntries('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>ICMS</title><link rel="alternate" href="https://www.gov.br/norma"/><summary>Uma mudança oficial.</summary><published>2026-12-09T12:00:00Z</published><updated>2026-12-10T12:00:00Z</updated></entry></feed>');

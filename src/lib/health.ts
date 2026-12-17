@@ -1,5 +1,9 @@
 import { brtParts } from "./radar";
 
+export function shortHealthMessage(message: string): string {
+  return message.includes("Gemini [429]") ? "cota Gemini esgotada" : message;
+}
+
 export type HealthRun = {
   id: string;
   job: string;

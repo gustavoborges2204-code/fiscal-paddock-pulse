@@ -155,6 +155,8 @@ export type Database = {
           id: string
           kind: string
           name: string
+          pause_reason: string | null
+          paused_until: string | null
           state: string
           url: string
         }
@@ -166,6 +168,8 @@ export type Database = {
           id?: string
           kind: string
           name: string
+          pause_reason?: string | null
+          paused_until?: string | null
           state?: string
           url: string
         }
@@ -176,6 +180,8 @@ export type Database = {
           id?: string
           kind?: string
           name?: string
+          pause_reason?: string | null
+          paused_until?: string | null
           state?: string
           url?: string
         }

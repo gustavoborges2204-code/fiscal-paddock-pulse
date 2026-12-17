@@ -64,6 +64,13 @@
       "when": 1797379720658,
       "tag": "0008_add_recipient_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797466334307,
+      "tag": "0009_pause_rejected_news_sources",
+      "breakpoints": true
     }
   ]
 }

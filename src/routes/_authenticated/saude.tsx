@@ -3,7 +3,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Activity, CheckCircle2, ExternalLink, RefreshCw } from "lucide-react";
 import { Badge, EmptyState, SectionTitle, Shell } from "@/components/radar/Shell";
 import { healthQuery } from "@/lib/queries";
-import { groupHealthRuns } from "@/lib/health";
+import { groupHealthRuns, shortHealthMessage } from "@/lib/health";
 import { fmtDay, fmtTime, STATE_NAMES } from "@/lib/radar";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,7 @@ const record = (value: unknown): Record<string, unknown> => value && typeof valu
 const text = (value: unknown) => typeof value === "string" ? value : "";
 const number = (value: unknown) => typeof value === "number" ? value : 0;
 const stringList = (value: unknown) => Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+const digestEngine = (detail: string | null) => detail?.match(/Resumo: ([^.]+)/)?.[1] ?? "não informado";
 
 const STATUS: Record<string, string> = {
   ok: "Concluída", enviado: "Enviado", ignorado: "Sem envio devido", not_due: "Fora do horário",
@@ -72,9 +73,9 @@ function HealthPage() {
   const races = { saved: raceStages.reduce((sum, r) => sum + number(r["saved"]), 0), errors: raceStages.flatMap(r => stringList(r["errors"])) };
   const staleRunning = collection?.status === "running" && Date.now() - new Date(collection.started_at).getTime() > 10 * 60_000;
   const errors = [
-    ...stageNews.flatMap(n => stringList(n["errors"])).map((e) => `Notícias · ${e}`),
+    ...stageNews.flatMap(n => stringList(n["errors"])).map((e) => `Notícias · ${shortHealthMessage(e)}`),
     ...stringList(races["errors"]).map((e) => `Corridas · ${e}`),
-    ...data.pauses.map((p) => `${JOB[p.job] ?? p.job} · ${p.pause_reason ?? "Rotina pausada"} até ${p.paused_until ? `${fmtDay(p.paused_until)} ${fmtTime(p.paused_until)}` : "nova revisão"}`),
+    ...data.pauses.map((p) => `${JOB[p.job] ?? p.job} · ${shortHealthMessage(p.pause_reason ?? "Rotina pausada")} até ${p.paused_until ? `${fmtDay(p.paused_until)} ${fmtTime(p.paused_until)}` : "nova revisão"}`),
     ...(lastSend && ["erro", "falha_definitiva", "resultado_incerto"].includes(lastSend.status) ? [`E-mail · ${lastSend.detail ?? "Falha no envio"}`] : []),
     ...(staleRunning ? ["Coleta · execução sem conclusão há mais de 10 minutos; será marcada como interrompida na próxima rotina."] : []),
   ];
@@ -105,7 +106,7 @@ function HealthPage() {
               <p className="text-[13px] mt-4">{stageNews.reduce((sum, n) => sum + number(n["saved"]), 0)} notícia(s) · {number(races["saved"])} corrida(s)</p>
                <p className="text-[13px] mt-1">{readSources} fontes lidas com sucesso · {failedSources} com erro</p>
               <p className="text-[12px] text-muted-foreground mt-1 break-words">Fonte usada: {engine}</p>
-              {text(news["gemini"]) ? <p className="text-[12px] text-muted-foreground mt-1 break-words">Gemini: {text(news["gemini"])}{collectionDetail["manual"] ? " · coleta manual" : ""}</p> : null}
+              {text(news["gemini"]) ? <p className="text-[12px] text-muted-foreground mt-1 break-words">Gemini: {shortHealthMessage(text(news["gemini"]))}{collectionDetail["manual"] ? " · coleta manual" : ""}</p> : null}
               {nvidia ? <p className="text-[12px] text-muted-foreground mt-1 break-words">NVIDIA (reserva): {nvidia}</p> : null}
             </> : <p className="text-[13px] text-muted-foreground mt-3">Nenhuma coleta registrada ainda.</p>}
           </section>
@@ -116,6 +117,7 @@ function HealthPage() {
               <p className="font-display text-[25px] mt-3">{fmtDay(lastSend.created_at)} · {fmtTime(lastSend.created_at)}</p>
               <div className="flex items-center gap-2 mt-2 text-[13px]"><span className={cn("w-2 h-2 rounded-full", statusTone(lastSend.status))} />{lastSend.kind === "test" ? "Teste" : lastSend.kind === "reenvio" ? "Reenvio" : "Diário"} · {STATUS[lastSend.status] ?? lastSend.status}</div>
               <p className="text-[13px] mt-4">{lastSend.item_count} notícia(s) no briefing</p>
+              <p className="text-[12px] text-muted-foreground mt-1">IA do resumo: {digestEngine(lastSend.detail)}</p>
               <p className="text-[12px] text-muted-foreground mt-1 break-words">{lastSend.detail ?? "Sem detalhes"}</p>
             </> : <p className="text-[13px] text-muted-foreground mt-3">Nenhum envio registrado ainda.</p>}
           </section>
@@ -147,6 +149,7 @@ function HealthPage() {
             {data.sources.map((source) => <li key={`${source.kind}-${source.url}`} className="border border-line rounded-[10px] p-3 min-w-0">
               <div className="flex items-center gap-2"><Badge tone={source.kind === "RSS" ? "sage" : "bronze"}>{source.kind}</Badge><span className="text-[11px] text-muted-foreground">{STATE_NAMES[source.state] ?? source.state}</span></div>
               <a href={source.url} target="_blank" rel="noreferrer" className="mt-2 flex items-start gap-1.5 text-[13px] font-medium hover:text-bronze"><span className="min-w-0 break-words">{source.name}</span><ExternalLink size={13} className="shrink-0 mt-0.5" /></a>
+              {source.paused_until ? <p className="text-[12px] text-bronze mt-2">pausada até {fmtTime(source.paused_until)}</p> : null}
             </li>)}
           </ul>
           <p className="text-[12px] text-muted-foreground mt-4">RSS e páginas têm etapas separadas a cada 2 horas, com até quatro páginas por grupo e 15 segundos por fonte. Corridas são consultadas uma vez ao dia.</p>

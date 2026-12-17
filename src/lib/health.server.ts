@@ -22,6 +22,6 @@ export async function loadSystemHealth() {
     sends: sends.data ?? [],
     pauses: pauses.data ?? [],
     latestNews: latestNews.data,
-    sources: (await loadNewsSources(true)).map(s => ({ ...s, kind: s.kind === "RSS" ? "RSS" : "Página" })),
+    sources: (await loadNewsSources(true)).map(s => ({ ...s, kind: s.kind === "RSS" ? "RSS" : "Página", paused_until: s.paused_until && new Date(s.paused_until).getTime() > Date.now() ? s.paused_until : null })),
   };
 }

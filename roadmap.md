@@ -24,3 +24,4 @@
 - [x] Dia 4 — Limpar resumos, renomear Próximas transmissões, agrupar verificações na Saúde e alertar duas falhas seguidas (máx. 1/12 h).
 - [x] Conferir rotinas programadas e fazer o briefing priorizar as notícias mais importantes do dia (54 testes; telas verificadas).
 - [x] Dia 5 — Adicionar SEFAZ/SP, SEFAZ/RJ e SEFAZ/BA e escolher Tributário/Automobilismo por destinatário (70 testes; telas verificadas).
+- [x] Correções da coleta — Gemini atual e NVIDIA no e-mail, conclusão das etapas, pausas de fontes recusadas e cota curta (76 testes; Saúde verificada).

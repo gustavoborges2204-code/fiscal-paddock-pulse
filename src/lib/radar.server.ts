@@ -3,6 +3,7 @@ import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { brtDayStartIso, brtParts, fmtDay, isFiscalNews, MAX_DIGEST_ATTEMPTS, sectionsForRecipient, selectDigestWithFallback, STATE_NAMES, type DigestSection, type NewsItem, type Preferences } from "./radar";
 import { renderRecipientDigest } from "./digest-email";
+import { GEMINI_NEWS_MODEL, googleFailure } from "./collection-rules";
 
 export async function loadPrefs(): Promise<Preferences & { last_sent_on: string | null }> {
   const { data, error } = await supabaseAdmin.from("user_preferences").select("*").eq("id", 1).maybeSingle();
@@ -23,14 +24,14 @@ const PROMPT = (items: NewsItem[]) =>
     .map((n) => `- [${STATE_NAMES[n.state] ?? n.state}] ${n.title}: ${n.summary}`)
     .join("\n")}`;
 
-/** Gemini writes the opening paragraph: user's own GEMINI_API_KEY first, then Lovable AI (Gemini), then a plain fallback. */
+/** Gemini writes the opening paragraph, with NVIDIA as reserve; Lovable AI remains test-only. */
 export async function writeIntro(items: NewsItem[], allowGateway = false): Promise<{ text: string; engine: string }> {
   if (items.length === 0) return { text: "Nenhuma novidade nos temas e estados que você acompanha hoje.", engine: "nenhum" };
   const key = process.env["GEMINI_API_KEY"]?.trim();
-  let geminiIssue = key ? "" : " (sem chave Gemini)";
+  let geminiIssue = key ? "" : " (sem chave Gemini)", nvidiaIssue = "";
   if (key) {
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`, {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_NEWS_MODEL}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT(items) }] }], generationConfig: { thinkingConfig: { thinkingBudget: 0 } } }),
@@ -40,11 +41,24 @@ export async function writeIntro(items: NewsItem[], allowGateway = false): Promi
         const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
         const t = j.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
         if (t) return { text: t, engine: "Gemini (sua chave)" };
-      } else { geminiIssue = ` (Gemini recusou: ${r.status})`; console.error("Gemini key call failed", r.status, (await r.text()).slice(0, 300)); }
+        geminiIssue = " (Gemini sem resumo)";
+      } else {
+        const failure = googleFailure(r.status, await r.text(), key);
+        geminiIssue = ` (${failure.kind === "cota esgotada" ? failure.message : `Gemini recusou: ${r.status}`})`;
+        console.error("Gemini key call failed", failure.message);
+      }
     } catch (e) {
       geminiIssue = " (Gemini sem resposta)";
       console.error("Gemini key call error", e);
     }
+  }
+  try {
+    const { writeNvidiaText } = await import("./news-ai.server");
+    const text = await writeNvidiaText(PROMPT(items));
+    return { text, engine: "NVIDIA (reserva)" };
+  } catch (e) {
+    nvidiaIssue = " · NVIDIA sem resposta";
+    console.error("NVIDIA intro fallback error", e);
   }
   if (allowGateway) try {
     const res = await generateChatCompletion({
@@ -57,7 +71,7 @@ export async function writeIntro(items: NewsItem[], allowGateway = false): Promi
   } catch (e) {
     console.error("Gateway Gemini error", e);
   }
-  return { text: `Hoje são ${items.length} destaques nos temas que você acompanha. Comece por: ${items[0]?.title ?? "os destaques abaixo"}.`, engine: `resumo automático${geminiIssue}` };
+  return { text: `Hoje são ${items.length} destaques nos temas que você acompanha. Comece por: ${items[0]?.title ?? "os destaques abaixo"}.`, engine: `resumo automático${geminiIssue}${nvidiaIssue}` };
 }
 
 const GMAIL_URL = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";

@@ -6,6 +6,25 @@ import { isFiscalSource } from "./radar";
 export const NVIDIA_NEWS_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 
+/** Short text fallback used by the daily introduction; provider errors never expose the key. */
+export async function writeNvidiaText(prompt: string, timeoutMs = 12_000): Promise<string> {
+  const key = process.env["NVIDIA_API_KEY"]?.trim();
+  if (!key) throw new Error("chave NVIDIA não configurada");
+  const response = await fetch(NVIDIA_URL, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, Accept: "application/json" },
+    body: JSON.stringify({ model: NVIDIA_NEWS_MODEL, messages: [{ role: "user", content: prompt }], temperature: 0.1, max_tokens: 300, stream: false, chat_template_kwargs: { enable_thinking: false } }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) {
+    const body = (await response.text()).split(key).join("[chave ocultada]");
+    throw new Error(`NVIDIA [${response.status}]: ${body.slice(0, 500)}`);
+  }
+  const json = await response.json() as { choices?: { message?: { content?: string } }[] };
+  const text = json.choices?.[0]?.message?.content?.trim();
+  if (!text) throw new Error("NVIDIA retornou um resumo vazio");
+  return text;
+}
+
 export type NewsAiRow = { title: string; summary: string; source: string; url: string };
 type Assessment = { id: number; relevance: number; summary: string };
 type IdentifiedRow = NewsAiRow & { id: number };

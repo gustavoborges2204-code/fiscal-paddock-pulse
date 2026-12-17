@@ -74,7 +74,7 @@ export const refreshNews = createServerFn({ method: "POST" }).handler(async () =
       collectNews(new Date(), 22_000, true, "gemini"),
     ]);
     const news = { ...rss, saved: rss.saved + ai.saved, gemini: ai.gemini, errors: [...rss.errors, ...ai.errors], failed: rss.failed + ai.failed, sources: [...rss.sources, ...ai.sources] };
-    await finish(news.errors.length && !news.saved ? "erro" : "ok", { manual: true, news });
+    await finish(news.failed ? "erro" : "ok", { manual: true, news });
     return news;
   } catch (e) {
     await finish("erro", { manual: true, news: e instanceof Error ? e.message : String(e) });

@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { groupHealthRuns, type HealthRun } from "@/lib/health";
+import { groupHealthRuns, shortHealthMessage, type HealthRun } from "@/lib/health";
 
 const run = (id: string, started_at: string, status = "ignorado", reason: unknown = "not_due"): HealthRun => ({
   id, job: "daily-digest", status, started_at, detail: { reason },
+});
+
+describe("health messages", () => {
+  it("shortens current and historical Gemini quota JSON", () => {
+    expect(shortHealthMessage('Gemini [429] · cota esgotada: {"error":{}}')).toBe("cota Gemini esgotada");
+    expect(shortHealthMessage("Gemini [404] · modelo indisponível")).toBe("Gemini [404] · modelo indisponível");
+  });
 });
 
 describe("health history grouping", () => {

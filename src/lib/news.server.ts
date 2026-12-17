@@ -6,7 +6,7 @@ import { refineNewsWithAi } from "./news-ai.server";
 import { OFFICIAL_PAGES } from "./official-sources";
 import { acquireJobLease, jobPause, pauseJob } from "./jobs.server";
 import { loadNewsSources } from "./news-sources.server";
-import { GEMINI_NEWS_MODEL, SOURCE_TIMEOUT_MS, googleFailure, pageGroup } from "./collection-rules";
+import { GEMINI_NEWS_MODEL, SOURCE_TIMEOUT_MS, googleFailure, pageGroup, sourceRefusalPause } from "./collection-rules";
 
 type Group = { label: string; topics: string; states?: string[] };
 export function buildGroups(now: Date): Group[] {
@@ -22,6 +22,9 @@ type Extract = z.infer<typeof extractSchema>;
 type ExtractInput = Omit<Extract, "relevance"> & { relevance?: number | undefined };
 type Row = Omit<ExtractInput, "relevance"> & { published_at: string; read_minutes: number };
 class QuotaError extends Error {}
+class OfficialHttpError extends Error {
+  constructor(readonly status: number) { super(`Fonte indisponível (${status})`); }
+}
 
 async function geminiSearch(g: Group, now: Date): Promise<Extract[]> {
   const key = process.env["GEMINI_API_KEY"]?.trim();
@@ -71,7 +74,7 @@ async function readOfficial(url: string, signal = AbortSignal.timeout(SOURCE_TIM
       current = new URL(target, current).href;
       continue;
     }
-    if (!r.ok) { await r.body?.cancel(); throw new Error(`Fonte indisponível (${r.status})`); }
+    if (!r.ok) { await r.body?.cancel(); throw new OfficialHttpError(r.status); }
     const kind = r.headers.get("content-type") ?? "";
     if (/pdf|image|audio|video|octet-stream|zip/i.test(kind)) { await r.body?.cancel(); throw new Error("Formato da fonte não suportado"); }
     const html = await r.text();
@@ -95,7 +98,7 @@ export type NewsStage = "rss" | "pages" | "gemini";
 /** Each request owns one bounded stage. Every completed source is persisted immediately. */
 export async function collectNews(now = new Date(), budgetMs = 22_000, manual = false, stage: NewsStage = "rss", slot = 0, onProgress?: (result: { saved: number; read: number; failed: number; sources: string[]; errors: string[]; engine: string; gemini: string; stage: string; slot: number }) => Promise<void>) {
   const release = await acquireJobLease(`news-${stage}-${slot}`);
-  const result = { saved: 0, engine: stage === "gemini" ? `${GEMINI_NEWS_MODEL} + Google Search` : "fontes oficiais (HTTP/RSS)", gemini: "não consultado", nvidia: "não consultado", errors: [] as string[], states: [] as string[], sources: [] as string[], read: 0, failed: 0, stage, slot };
+  const result = { saved: 0, engine: stage === "gemini" ? `${GEMINI_NEWS_MODEL} + Google Search` : "fontes oficiais (HTTP/RSS)", gemini: "não consultado", nvidia: "não consultado", errors: [] as string[], states: [] as string[], sources: [] as string[], read: 0, failed: 0, paused: 0, pauses: [] as string[], stage, slot };
   if (!release) return { ...result, errors: ["Coleta já em andamento"] };
   try {
     const deadline = Date.now() + budgetMs;
@@ -112,7 +115,7 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
     };
     if (stage === "gemini") {
       const pause = manual ? null : await jobPause("news-collect");
-      if (pause) { result.gemini = pause; result.errors.push(pause); result.failed = 1; return result; }
+      if (pause) { result.gemini = pause; result.errors.push(pause); result.failed = pause === "cota Gemini esgotada" ? 0 : 1; return result; }
       const groups = buildGroups(now);
       const group = groups[Math.floor(now.getTime() / (2 * 3600_000)) % groups.length];
       if (!group) return result;
@@ -132,11 +135,18 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
           } catch (e) { result.errors.push(`Artigo Gemini: ${e instanceof Error ? e.message : String(e)}`); }
         }));
         result.read = 1; result.sources.push("Google Search");
-      } catch (e) { result.gemini = e instanceof Error ? e.message : String(e); result.errors.push(result.gemini); result.failed = 1; }
+      } catch (e) {
+        result.gemini = e instanceof Error ? e.message : String(e);
+        result.errors.push(result.gemini);
+        result.failed = result.gemini === "cota Gemini esgotada" ? 0 : 1;
+      }
       return result;
     }
     const sources = (await loadNewsSources(true)).filter(s => s.kind === (stage === "rss" ? "RSS" : "Página"));
-    const batch = stage === "pages" ? pageGroup(sources, now, slot) : sources;
+    const scheduled = stage === "pages" ? pageGroup(sources, now, slot) : sources;
+    const batch = scheduled.filter(source => !source.paused_until || new Date(source.paused_until).getTime() <= now.getTime());
+    result.paused = scheduled.length - batch.length;
+    result.pauses = scheduled.filter(source => !batch.includes(source)).map(source => source.name);
     await Promise.all(batch.map(async source => {
       const signal = AbortSignal.timeout(SOURCE_TIMEOUT_MS);
       const rows: Row[] = [];
@@ -175,8 +185,17 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
         }
         result.read++; result.sources.push(source.name);
       } catch (e) {
-        result.failed++;
-        result.errors.push(`${source.name}: ${signal.aborted ? "Tempo máximo de 15 segundos esgotado" : e instanceof Error ? e.message : String(e)}`);
+        const status = e instanceof OfficialHttpError ? e.status : undefined;
+        const pausedUntil = sourceRefusalPause(status, now);
+        if (pausedUntil) {
+          const { error: pauseError } = await supabaseAdmin.from("news_sources").update({ paused_until: pausedUntil, pause_reason: `Acesso recusado (${status})` }).eq("id", source.id);
+          if (pauseError) throw pauseError;
+          result.paused++;
+          result.pauses.push(source.name);
+        } else {
+          result.failed++;
+          result.errors.push(`${source.name}: ${signal.aborted ? "Tempo máximo de 15 segundos esgotado" : e instanceof Error ? e.message : String(e)}`);
+        }
       }
       await onProgress?.({ ...result, sources: [...result.sources], errors: [...result.errors] });
     }));

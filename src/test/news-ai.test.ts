@@ -15,7 +15,7 @@ describe("AI relevance fallback", () => {
       return Response.json({ choices: [{ message: { content: JSON.stringify({ items: [{ id: 0, relevance: 2, summary: "Assunto geral." }] }) } }] });
     }));
     const result = await refineNewsWithAi([general, official], 15000);
-    expect(result.gemini).toContain("cota esgotada");
+    expect(result.gemini).toBe("cota Gemini esgotada");
     expect(result.nvidia).toContain("concluídos");
     expect(result.discarded).toEqual([general]);
     expect(result.kept).toEqual([official]);

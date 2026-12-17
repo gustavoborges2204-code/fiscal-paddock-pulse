@@ -4,7 +4,9 @@ type WaitUntilCtx = { waitUntil: (p: Promise<unknown>) => void };
 export const requestCtx = new AsyncLocalStorage<WaitUntilCtx | undefined>();
 
 function asCtx(ctx: unknown): WaitUntilCtx | undefined {
-  return ctx && typeof (ctx as WaitUntilCtx).waitUntil === "function" ? (ctx as WaitUntilCtx) : undefined;
+  if (ctx && typeof (ctx as WaitUntilCtx).waitUntil === "function") return ctx as WaitUntilCtx;
+  const nested = ctx && typeof ctx === "object" && "context" in ctx ? (ctx as { context?: unknown }).context : undefined;
+  return nested && typeof (nested as WaitUntilCtx).waitUntil === "function" ? nested as WaitUntilCtx : undefined;
 }
 
 export function withRequestCtx<T>(ctx: unknown, fn: () => T): T {
