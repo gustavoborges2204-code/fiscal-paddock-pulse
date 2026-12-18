@@ -5,7 +5,7 @@ describe("background completion", () => {
   it("uses the nested Worker waitUntil context so a stage can finish after the cron reply", async () => {
     let pending: Promise<unknown> | undefined;
     let finished = false;
-    const accepted = withRequestCtx({ context: { waitUntil: (promise: Promise<unknown>) => { pending = promise; } } }, () =>
+    const accepted = await withRequestCtx({ context: { waitUntil: (promise: Promise<unknown>) => { pending = promise; } } }, () =>
       runInBackground(async () => { await Promise.resolve(); finished = true; }),
     );
     expect(accepted).toBe(true);

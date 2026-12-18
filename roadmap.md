@@ -25,3 +25,10 @@
 - [x] Conferir rotinas programadas e fazer o briefing priorizar as notícias mais importantes do dia (54 testes; telas verificadas).
 - [x] Dia 5 — Adicionar SEFAZ/SP, SEFAZ/RJ e SEFAZ/BA e escolher Tributário/Automobilismo por destinatário (70 testes; telas verificadas).
 - [x] Correções da coleta — Gemini atual e NVIDIA no e-mail, conclusão das etapas, pausas de fontes recusadas e cota curta (76 testes; Saúde verificada).
+- [ ] 18/12 — Garantir conclusão das rotinas e entrega do briefing sem corte no ambiente publicado; confirmar em job_runs e logs.
+- [ ] 18/12 — Alerta somente após duas falhas reais; Tomada de Tempo sem créditos aparece pausado, não como erro.
+- [ ] 18/12 — Pausar recusas, exigir revisão após três pausas seguidas e testar alternativas para DOU, SEFAZ/BA e DREI.
+- [ ] 18/12 — Pesquisa Gemini apenas às 06:30; NVIDIA principal e Gemini reserva para relevância, resumos e briefing.
+- [ ] 18/12 — Testar todas as fontes, corrigir extração e mostrar a última notícia salva por fonte na Saúde.
+- [ ] 18/12 — Cadastrar fontes para AC, AL, AP, AM, CE, MA, MT, PA, PB, PI, RN, RO, RR, SE e TO; ativar somente as que funcionarem.
+- [ ] 18/12 — Coletar páginas/feeds estaduais e DF somente à meia-noite de Brasília, em grupos pequenos.

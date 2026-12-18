@@ -2,7 +2,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 const fixtures = vi.hoisted(() => ({ writes: [] as unknown[], progress: [] as unknown[], pauses: [] as unknown[], sources: [
   { name: 'Receita', url: 'https://www.gov.br/receita/RSS', kind: 'RSS', state: 'BR', category: 'tributario' },
   { name: 'Fonte lenta', url: 'https://www.gov.br/lenta/RSS', kind: 'RSS', state: 'BR', category: 'tributario' },
-] as { id?: string; name: string; url: string; kind: string; state: string; category: string; paused_until?: string | null }[] }));
+] as { id?: string; name: string; url: string; kind: string; state: string; category: string; paused_until?: string | null; pause_reason?: string | null; consecutive_pauses?: number; needs_review?: boolean }[] }));
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
   from: () => ({ select: () => ({ gte: () => ({ limit: async () => ({ data: [], error: null }) }) }),
     upsert: async (rows: unknown) => { fixtures.writes.push(rows); return { error: null }; },
@@ -37,7 +37,7 @@ describe('incremental collection', () => {
       if (url.includes('/Noticia/')) return new Response('<html><head><meta property="article:published_time" content="2026-12-09T12:00:00Z"><meta name="description" content="A Secretaria publica orientação fiscal para os contribuintes do estado."></head><body><h1>Orientação tributária estadual</h1></body></html>');
       return new Response('<html><body><a href="/">Início</a><a href="/Noticias">Notícias</a><a href="/Servicos">Serviços</a><a href="/Noticia/orientacao">Orientação tributária estadual</a></body></html>');
     }));
-    const result = await collectNews(new Date('2026-12-10T00:00:00Z'), 22000, false, 'pages', 0);
+    const result = await collectNews(new Date('2026-12-10T00:00:00Z'), 22000, false, 'states', 0);
     expect(result.saved).toBe(1);
     expect(fixtures.writes).toHaveLength(1);
     expect(JSON.stringify(fixtures.writes[0])).toContain('/Noticia/orientacao');
@@ -46,11 +46,20 @@ describe('incremental collection', () => {
   it('pauses a refused source for six hours without failing the collection', async () => {
     fixtures.sources = [{ id: 'ba', name: 'SEFAZ/BA', url: 'https://www.gov.br/ba/noticias', kind: 'Página', state: 'BA', category: 'tributario' }];
     vi.stubGlobal('fetch', vi.fn(async () => new Response('recusado', { status: 526 })));
-    const result = await collectNews(new Date('2026-12-17T00:00:00Z'), 22000, false, 'pages', 0);
+    const result = await collectNews(new Date('2026-12-17T00:00:00Z'), 22000, false, 'states', 0);
     expect(result.failed).toBe(0);
     expect(result.paused).toBe(1);
     expect(result.errors).toEqual([]);
-    expect(fixtures.pauses).toEqual([{ paused_until: '2026-12-17T06:00:00.000Z', pause_reason: 'Acesso recusado (526)' }]);
+    expect(fixtures.pauses).toEqual([{ consecutive_pauses: 1, needs_review: false, paused_until: '2026-12-17T06:00:00.000Z', pause_reason: 'Acesso recusado (526)' }]);
+  });
+
+  it('marks the third consecutive refusal as needing review without failing the collection', async () => {
+    fixtures.sources = [{ id: 'dou', name: 'Diário Oficial da União', url: 'https://www.gov.br/dou/noticias', kind: 'Página', state: 'BR', category: 'tributario', consecutive_pauses: 2 }];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('recusado', { status: 403 })));
+    const result = await collectNews(new Date('2026-12-17T00:00:00Z'), 22000, false, 'pages', 0);
+    expect(result.failed).toBe(0);
+    expect(result.review).toEqual(['Diário Oficial da União']);
+    expect(fixtures.pauses).toEqual([{ consecutive_pauses: 3, needs_review: true, paused_until: null, pause_reason: 'Precisa de revisão após 3 recusas seguidas (última: 403)' }]);
   });
 
   it('skips an already paused source without fetching or recording another error', async () => {
@@ -61,6 +70,16 @@ describe('incremental collection', () => {
     expect(result.failed).toBe(0);
     expect(result.paused).toBe(1);
     expect(result.errors).toEqual([]);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('stops fetching a source marked for review until it is edited', async () => {
+    fixtures.sources = [{ id: 'ba', name: 'SEFAZ/BA', url: 'https://www.gov.br/ba/noticias', kind: 'Página', state: 'BA', category: 'tributario', needs_review: true }];
+    const request = vi.fn();
+    vi.stubGlobal('fetch', request);
+    const result = await collectNews(new Date('2026-12-17T03:00:00Z'), 22000, false, 'states', 0);
+    expect(result.failed).toBe(0);
+    expect(result.review).toEqual(['SEFAZ/BA']);
     expect(request).not.toHaveBeenCalled();
   });
 });

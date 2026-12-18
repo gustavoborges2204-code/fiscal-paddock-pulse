@@ -151,10 +151,13 @@ export type Database = {
         Row: {
           active: boolean
           category: string
+          consecutive_pauses: number
           created_at: string
           id: string
           kind: string
+          last_saved_at: string | null
           name: string
+          needs_review: boolean
           pause_reason: string | null
           paused_until: string | null
           state: string
@@ -164,10 +167,13 @@ export type Database = {
         Insert: {
           active?: boolean
           category?: string
+          consecutive_pauses?: number
           created_at?: string
           id?: string
           kind: string
+          last_saved_at?: string | null
           name: string
+          needs_review?: boolean
           pause_reason?: string | null
           paused_until?: string | null
           state?: string
@@ -176,10 +182,13 @@ export type Database = {
         Update: {
           active?: boolean
           category?: string
+          consecutive_pauses?: number
           created_at?: string
           id?: string
           kind?: string
+          last_saved_at?: string | null
           name?: string
+          needs_review?: boolean
           pause_reason?: string | null
           paused_until?: string | null
           state?: string

@@ -31,9 +31,9 @@ const digestEngine = (detail: string | null) => detail?.match(/Resumo: ([^.]+)/)
 const STATUS: Record<string, string> = {
   ok: "Concluída", enviado: "Enviado", ignorado: "Sem envio devido", not_due: "Fora do horário",
   running: "Em execução", processando: "Processando", erro: "Erro", falha_definitiva: "Falha definitiva",
-  interrompido: "Interrompida", resultado_incerto: "Resultado incerto", em_andamento: "Em andamento",
+  interrompido: "Interrompida", resultado_incerto: "Resultado incerto", em_andamento: "Em andamento", pausado: "Pausado",
 };
-const JOB: Record<string, string> = { collect: "Coleta de notícias e corridas", "daily-digest": "Briefing diário" };
+const JOB: Record<string, string> = { collect: "Coleta de notícias e corridas", "daily-digest": "Briefing diário", "news-collect": "Pesquisa Gemini", "tomada-de-tempo": "Corridas · Tomada de Tempo" };
 const card = "bg-card border border-line rounded-[14px] shadow-card p-5 md:p-6 min-w-0";
 
 function statusTone(status: string) {
@@ -48,6 +48,7 @@ function runSummary(detail: unknown): string {
   const news = record(root["news"]);
   const races = record(root["races"]);
   if (root["news"] || root["races"]) return `${number(news["saved"])} notícia(s) · ${number(races["saved"])} corrida(s)`;
+  if (stringList(record(root["races"])["pauses"]).length) return stringList(record(root["races"])["pauses"]).join(" · ");
   if (text(root["detail"])) return text(root["detail"]);
   if (text(root["error"])) return text(root["error"]);
   if (root["sent"] === true) return `${number(root["items"])} notícia(s) · tentativa ${number(root["attempt"])}`;
@@ -75,10 +76,10 @@ function HealthPage() {
   const errors = [
     ...stageNews.flatMap(n => stringList(n["errors"])).map((e) => `Notícias · ${shortHealthMessage(e)}`),
     ...stringList(races["errors"]).map((e) => `Corridas · ${e}`),
-    ...data.pauses.map((p) => `${JOB[p.job] ?? p.job} · ${shortHealthMessage(p.pause_reason ?? "Rotina pausada")} até ${p.paused_until ? `${fmtDay(p.paused_until)} ${fmtTime(p.paused_until)}` : "nova revisão"}`),
     ...(lastSend && ["erro", "falha_definitiva", "resultado_incerto"].includes(lastSend.status) ? [`E-mail · ${lastSend.detail ?? "Falha no envio"}`] : []),
     ...(staleRunning ? ["Coleta · execução sem conclusão há mais de 10 minutos; será marcada como interrompida na próxima rotina."] : []),
   ];
+  const pauseNotices = data.pauses.map((p) => `${JOB[p.job] ?? p.job} · ${shortHealthMessage(p.pause_reason ?? "Rotina pausada")} até ${p.paused_until ? `${fmtDay(p.paused_until)} ${fmtTime(p.paused_until)}` : "nova revisão"}`);
   const engine = [...new Set(stageNews.map(n => text(n["engine"])).filter(Boolean))].join(" · ") || "YouTube e fontes oficiais";
 
   return (
@@ -107,7 +108,7 @@ function HealthPage() {
                <p className="text-[13px] mt-1">{readSources} fontes lidas com sucesso · {failedSources} com erro</p>
               <p className="text-[12px] text-muted-foreground mt-1 break-words">Fonte usada: {engine}</p>
               {text(news["gemini"]) ? <p className="text-[12px] text-muted-foreground mt-1 break-words">Gemini: {shortHealthMessage(text(news["gemini"]))}{collectionDetail["manual"] ? " · coleta manual" : ""}</p> : null}
-              {nvidia ? <p className="text-[12px] text-muted-foreground mt-1 break-words">NVIDIA (reserva): {nvidia}</p> : null}
+              {nvidia ? <p className="text-[12px] text-muted-foreground mt-1 break-words">NVIDIA: {nvidia}</p> : null}
             </> : <p className="text-[13px] text-muted-foreground mt-3">Nenhuma coleta registrada ainda.</p>}
           </section>
 
@@ -137,7 +138,8 @@ function HealthPage() {
             <h2 className="font-display text-[23px]">Erros e alertas</h2>
             <Badge tone={errors.length ? "bronze" : "sage"}>{errors.length ? `${errors.length} item(ns)` : "Tudo certo"}</Badge>
           </div>
-          {errors.length ? <ul className="mt-4 space-y-2">{errors.map((error, i) => <li key={`${i}-${error}`} className="grid grid-cols-[8px_minmax(0,1fr)] gap-3 text-[13px] leading-relaxed"><span className="w-2 h-2 rounded-full bg-destructive mt-1.5" /><span className="break-words">{error}</span></li>)}</ul> : <p className="text-[13px] text-muted-foreground mt-3">Nenhum erro ou pausa ativa na última coleta e no último envio.</p>}
+          {errors.length ? <ul className="mt-4 space-y-2">{errors.map((error, i) => <li key={`${i}-${error}`} className="grid grid-cols-[8px_minmax(0,1fr)] gap-3 text-[13px] leading-relaxed"><span className="w-2 h-2 rounded-full bg-destructive mt-1.5" /><span className="break-words">{error}</span></li>)}</ul> : <p className="text-[13px] text-muted-foreground mt-3">Nenhum erro na última coleta e no último envio.</p>}
+          {pauseNotices.length ? <ul className="mt-4 space-y-2 border-t border-line pt-4">{pauseNotices.map((notice) => <li key={notice} className="grid grid-cols-[8px_minmax(0,1fr)] gap-3 text-[13px] leading-relaxed"><span className="w-2 h-2 rounded-full bg-bronze mt-1.5" /><span className="break-words">{notice}</span></li>)}</ul> : null}
         </section>
 
         <section className={card}>
@@ -149,10 +151,11 @@ function HealthPage() {
             {data.sources.map((source) => <li key={`${source.kind}-${source.url}`} className="border border-line rounded-[10px] p-3 min-w-0">
               <div className="flex items-center gap-2"><Badge tone={source.kind === "RSS" ? "sage" : "bronze"}>{source.kind}</Badge><span className="text-[11px] text-muted-foreground">{STATE_NAMES[source.state] ?? source.state}</span></div>
               <a href={source.url} target="_blank" rel="noreferrer" className="mt-2 flex items-start gap-1.5 text-[13px] font-medium hover:text-bronze"><span className="min-w-0 break-words">{source.name}</span><ExternalLink size={13} className="shrink-0 mt-0.5" /></a>
-              {source.paused_until ? <p className="text-[12px] text-bronze mt-2">pausada até {fmtTime(source.paused_until)}</p> : null}
+              {source.needs_review ? <p className="text-[12px] text-bronze mt-2">precisa de revisão · {source.pause_reason ?? "edite a fonte para tentar novamente"}</p> : !source.active ? <p className="text-[12px] text-muted-foreground mt-2">desativada · {source.pause_reason ?? "não ativada"}</p> : source.paused_until ? <p className="text-[12px] text-bronze mt-2">pausada até {fmtTime(source.paused_until)}</p> : null}
+              <p className="text-[11px] text-muted-foreground mt-2">Última notícia salva: {source.last_saved_at ? `${fmtDay(source.last_saved_at)} ${fmtTime(source.last_saved_at)}` : "nunca"}</p>
             </li>)}
           </ul>
-          <p className="text-[12px] text-muted-foreground mt-4">RSS e páginas têm etapas separadas a cada 2 horas, com até quatro páginas por grupo e 15 segundos por fonte. Corridas são consultadas uma vez ao dia.</p>
+          <p className="text-[12px] text-muted-foreground mt-4">Fontes nacionais são lidas a cada 2 horas. Estados e DF são lidos à meia-noite de Brasília, em grupos de até quatro e 15 segundos por fonte. Pesquisa Gemini: 06:30. Corridas: uma vez ao dia.</p>
         </section>
 
         <section className={card}>

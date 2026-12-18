@@ -6,7 +6,7 @@ import { refineNewsWithAi } from "./news-ai.server";
 import { OFFICIAL_PAGES } from "./official-sources";
 import { acquireJobLease, jobPause, pauseJob } from "./jobs.server";
 import { loadNewsSources } from "./news-sources.server";
-import { GEMINI_NEWS_MODEL, SOURCE_TIMEOUT_MS, googleFailure, pageGroup, sourceRefusalPause } from "./collection-rules";
+import { GEMINI_NEWS_MODEL, SOURCE_TIMEOUT_MS, chunks, googleFailure, pageGroup, sourceRefusalPause } from "./collection-rules";
 
 type Group = { label: string; topics: string; states?: string[] };
 export function buildGroups(now: Date): Group[] {
@@ -78,6 +78,7 @@ async function readOfficial(url: string, signal = AbortSignal.timeout(SOURCE_TIM
     const kind = r.headers.get("content-type") ?? "";
     if (/pdf|image|audio|video|octet-stream|zip/i.test(kind)) { await r.body?.cancel(); throw new Error("Formato da fonte não suportado"); }
     const html = await r.text();
+    if (/Request Rejected|Incapsula incident|bloqueia acessos provenientes/i.test(html)) throw new OfficialHttpError(403);
     if (html.length > 2_000_000) throw new Error("Documento oficial muito grande");
     return { html, url: current };
   }
@@ -94,11 +95,11 @@ function toRow(e: ExtractInput, published: string, now: Date): Row | null {
     published_at: date.toISOString(), read_minutes: Math.max(1, Math.round(e.summary.split(/\s+/).length / 60)) };
 }
 
-export type NewsStage = "rss" | "pages" | "gemini";
+export type NewsStage = "rss" | "pages" | "states" | "gemini";
 /** Each request owns one bounded stage. Every completed source is persisted immediately. */
 export async function collectNews(now = new Date(), budgetMs = 22_000, manual = false, stage: NewsStage = "rss", slot = 0, onProgress?: (result: { saved: number; read: number; failed: number; sources: string[]; errors: string[]; engine: string; gemini: string; stage: string; slot: number }) => Promise<void>) {
   const release = await acquireJobLease(`news-${stage}-${slot}`);
-  const result = { saved: 0, engine: stage === "gemini" ? `${GEMINI_NEWS_MODEL} + Google Search` : "fontes oficiais (HTTP/RSS)", gemini: "não consultado", nvidia: "não consultado", errors: [] as string[], states: [] as string[], sources: [] as string[], read: 0, failed: 0, paused: 0, pauses: [] as string[], stage, slot };
+  const result = { saved: 0, engine: stage === "gemini" ? `${GEMINI_NEWS_MODEL} + Google Search` : "fontes oficiais (HTTP/RSS)", gemini: "não consultado", nvidia: "não consultado", errors: [] as string[], states: [] as string[], sources: [] as string[], read: 0, failed: 0, paused: 0, pauses: [] as string[], review: [] as string[], stage, slot };
   if (!release) return { ...result, errors: ["Coleta já em andamento"] };
   try {
     const deadline = Date.now() + budgetMs;
@@ -112,6 +113,10 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
       if (error) throw error;
       collected.push(...rows);
       rows.forEach(r => seen.add(r.url)); result.saved += rows.length;
+      for (const source of new Set(rows.map(row => row.source))) {
+        const { error: sourceError } = await supabaseAdmin.from("news_sources").update({ last_saved_at: now.toISOString() }).eq("name", source);
+        if (sourceError) throw sourceError;
+      }
     };
     if (stage === "gemini") {
       const pause = manual ? null : await jobPause("news-collect");
@@ -142,12 +147,14 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
       }
       return result;
     }
-    const sources = (await loadNewsSources(true)).filter(s => s.kind === (stage === "rss" ? "RSS" : "Página"));
-    const scheduled = stage === "pages" ? pageGroup(sources, now, slot) : sources;
-    const batch = scheduled.filter(source => !source.paused_until || new Date(source.paused_until).getTime() <= now.getTime());
-    result.paused = scheduled.length - batch.length;
-    result.pauses = scheduled.filter(source => !batch.includes(source)).map(source => source.name);
-    await Promise.all(batch.map(async source => {
+    const sources = (await loadNewsSources(true)).filter(source => stage === "states" ? source.state !== NATIONAL : stage === "rss" ? source.kind === "RSS" && source.state === NATIONAL : source.kind === "Página" && source.state === NATIONAL);
+    const scheduled = stage === "pages" || stage === "states" ? pageGroup(sources, now, slot, stage === "states" ? 7 : 4) : sources;
+    result.review = scheduled.filter(source => source.needs_review).map(source => source.name);
+    const available = scheduled.filter(source => !source.needs_review);
+    const batch = available.filter(source => !source.paused_until || new Date(source.paused_until).getTime() <= now.getTime());
+    result.paused = available.length - batch.length;
+    result.pauses = available.filter(source => !batch.includes(source)).map(source => source.name);
+    for (const concurrent of chunks(batch, 6)) await Promise.all(concurrent.map(async source => {
       const signal = AbortSignal.timeout(SOURCE_TIMEOUT_MS);
       const rows: Row[] = [];
       try {
@@ -184,14 +191,24 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
           }
         }
         result.read++; result.sources.push(source.name);
+        if (source.consecutive_pauses || source.paused_until || source.pause_reason) {
+          const { error: resetError } = await supabaseAdmin.from("news_sources").update({ consecutive_pauses: 0, paused_until: null, pause_reason: null }).eq("id", source.id);
+          if (resetError) throw resetError;
+        }
       } catch (e) {
         const status = e instanceof OfficialHttpError ? e.status : undefined;
         const pausedUntil = sourceRefusalPause(status, now);
         if (pausedUntil) {
-          const { error: pauseError } = await supabaseAdmin.from("news_sources").update({ paused_until: pausedUntil, pause_reason: `Acesso recusado (${status})` }).eq("id", source.id);
+          const pauses = (source.consecutive_pauses ?? 0) + 1;
+          const needsReview = pauses >= 3;
+          const { error: pauseError } = await supabaseAdmin.from("news_sources").update({
+            consecutive_pauses: pauses, needs_review: needsReview,
+            paused_until: needsReview ? null : pausedUntil,
+            pause_reason: needsReview ? `Precisa de revisão após 3 recusas seguidas (última: ${status})` : `Acesso recusado (${status})`,
+          }).eq("id", source.id);
           if (pauseError) throw pauseError;
-          result.paused++;
-          result.pauses.push(source.name);
+          if (needsReview) result.review.push(source.name);
+          else { result.paused++; result.pauses.push(source.name); }
         } else {
           result.failed++;
           result.errors.push(`${source.name}: ${signal.aborted ? "Tempo máximo de 15 segundos esgotado" : e instanceof Error ? e.message : String(e)}`);

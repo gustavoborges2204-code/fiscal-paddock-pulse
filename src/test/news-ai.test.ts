@@ -7,31 +7,43 @@ const official = { title: "Comunicado institucional", summary: "Comunicado ofici
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("AI relevance fallback", () => {
-  it("uses NVIDIA after a Gemini quota failure and discards only low-scored general news", async () => {
+  it("uses NVIDIA first and discards only low-scored general news", async () => {
     vi.stubEnv("GEMINI_API_KEY", "gemini-test");
     vi.stubEnv("NVIDIA_API_KEY", "nvidia-test");
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (url.includes("googleapis")) return new Response("quota", { status: 429 });
-      return Response.json({ choices: [{ message: { content: JSON.stringify({ items: [{ id: 0, relevance: 2, summary: "Assunto geral." }] }) } }] });
-    }));
+    const request = vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify({ items: [{ id: 0, relevance: 2, summary: "Assunto geral." }] }) } }] }));
+    vi.stubGlobal("fetch", request);
     const result = await refineNewsWithAi([general, official], 15000);
-    expect(result.gemini).toBe("cota Gemini esgotada");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(result.gemini).toBe("não consultado");
     expect(result.nvidia).toContain("concluídos");
     expect(result.discarded).toEqual([general]);
     expect(result.kept).toEqual([official]);
   });
 
-  it("assesses every eligible row in batches of twenty", async () => {
+  it("uses Gemini as reserve when NVIDIA fails", async () => {
     vi.stubEnv("GEMINI_API_KEY", "gemini-test");
+    vi.stubEnv("NVIDIA_API_KEY", "nvidia-test");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("nvidia")) return new Response("quota", { status: 429 });
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ items: [{ id: 0, relevance: 8, summary: "Resumo fiscal com mais de quarenta caracteres para ser aceito." }] }) }] } }] });
+    }));
+    const result = await refineNewsWithAi([general], 15000);
+    expect(result.nvidia).toContain("NVIDIA [429]");
+    expect(result.gemini).toContain("concluídos");
+    expect(result.kept[0]?.summary).toContain("Resumo fiscal");
+  });
+
+  it("assesses every eligible row in batches of twenty", async () => {
+    vi.stubEnv("NVIDIA_API_KEY", "nvidia-test");
     const rows = Array.from({ length: 21 }, (_, index) => ({ ...general, url: `${general.url}-${index}` }));
     let call = 0;
     vi.stubGlobal("fetch", vi.fn(async () => {
       const start = call++ * 20;
       const items = Array.from({ length: Math.min(20, 21 - start) }, (_, index) => ({ id: start + index, relevance: 8, summary: "Resumo fiscal com mais de quarenta caracteres para ser aceito." }));
-      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ items }) }] } }] });
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ items }) } }] });
     }));
     const result = await refineNewsWithAi(rows, 15000);
-    expect(result.gemini).toContain("21 avaliados");
+    expect(result.nvidia).toContain("21 avaliados");
     expect(result.kept).toHaveLength(21);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
@@ -44,5 +56,6 @@ describe("AI relevance fallback", () => {
     expect(result.kept).toEqual([general]);
     expect(result.discarded).toEqual([]);
     expect(result.nvidia).toContain("NVIDIA [500]");
+    expect(result.gemini).toContain("Gemini [500]");
   });
 });

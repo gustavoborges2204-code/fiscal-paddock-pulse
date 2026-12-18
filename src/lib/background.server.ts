@@ -17,9 +17,18 @@ export function withRequestCtx<T>(ctx: unknown, fn: () => T): T {
  * Keeps work running after the response is sent (Worker waitUntil), so a caller that hangs up
  * early cannot cancel it. Returns false when the runtime has no waitUntil; the caller then awaits.
  */
-export function runInBackground(task: () => Promise<unknown>): boolean {
-  const ctx = requestCtx.getStore();
-  if (!ctx) return false;
-  ctx.waitUntil(task().catch((e) => console.error("Background task failed", e)));
+export async function runInBackground(task: () => Promise<unknown>): Promise<boolean> {
+  let wait: ((promise: Promise<unknown>) => void) | undefined;
+  try {
+    // The runtime-owned function keeps working even when the hosting wrapper's context is lost.
+    const workerModule = "cloudflare:workers";
+    const worker = await import(/* @vite-ignore */ workerModule) as typeof import("cloudflare:workers");
+    wait = worker.waitUntil;
+  } catch {
+    const ctx = requestCtx.getStore();
+    wait = ctx ? promise => ctx.waitUntil(promise) : undefined;
+  }
+  if (!wait) return false;
+  wait(task().catch((e) => console.error("Background task failed", e)));
   return true;
 }

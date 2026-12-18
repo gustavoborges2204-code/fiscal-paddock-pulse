@@ -169,11 +169,13 @@ export async function collectRaces(now = new Date(), stage: "youtube" | "tomada"
         const { error } = await supabaseAdmin.from("race_events").upsert(rows, { onConflict: "external_id" });
         if (error) throw error;
       }
+      const paused = stage === "tomada" && result.errors.length > 0 && result.errors.every(error => /pausado|conexão Firecrawl ausente/i.test(error));
+      const errors = paused ? [] : result.errors;
       const summary = { ...empty, saved: rows.length, youtube: stage === "youtube" ? rows.length : 0, tomadaDeTempo: stage === "tomada" ? rows.length : 0,
-        read: "read" in result ? Number(result.read) : result.errors.length ? 0 : 1,
-        failed: "failed" in result ? Number(result.failed) : result.errors.length ? 1 : 0, errors: result.errors };
-      await finish(result.errors.length ? "erro" : "ok", summary);
-      await healthFinish(result.errors.length ? "erro" : "ok", { stage, races: summary });
+        read: "read" in result ? Number(result.read) : paused || !result.errors.length ? 1 : 0,
+        failed: "failed" in result ? Number(result.failed) : errors.length ? 1 : 0, errors, pauses: paused ? result.errors : [] as string[] };
+      await finish(errors.length ? "erro" : paused ? "pausado" : "ok", summary);
+      await healthFinish(errors.length ? "erro" : paused ? "pausado" : "ok", { stage, races: summary });
       return summary;
     } catch (e) {
       const errors = [e instanceof Error ? e.message : String(e)];

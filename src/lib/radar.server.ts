@@ -24,11 +24,20 @@ const PROMPT = (items: NewsItem[]) =>
     .map((n) => `- [${STATE_NAMES[n.state] ?? n.state}] ${n.title}: ${n.summary}`)
     .join("\n")}`;
 
-/** Gemini writes the opening paragraph, with NVIDIA as reserve; Lovable AI remains test-only. */
+/** NVIDIA writes the opening paragraph, with Gemini as reserve; Lovable AI remains test-only. */
 export async function writeIntro(items: NewsItem[], allowGateway = false): Promise<{ text: string; engine: string }> {
   if (items.length === 0) return { text: "Nenhuma novidade nos temas e estados que você acompanha hoje.", engine: "nenhum" };
+  let nvidiaIssue = "";
+  try {
+    const { writeNvidiaText } = await import("./news-ai.server");
+    const text = await writeNvidiaText(PROMPT(items));
+    return { text, engine: "NVIDIA" };
+  } catch (e) {
+    nvidiaIssue = " · NVIDIA sem resposta";
+    console.error("NVIDIA intro error", e);
+  }
   const key = process.env["GEMINI_API_KEY"]?.trim();
-  let geminiIssue = key ? "" : " (sem chave Gemini)", nvidiaIssue = "";
+  let geminiIssue = key ? "" : " (sem chave Gemini)";
   if (key) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_NEWS_MODEL}:generateContent`, {
@@ -40,7 +49,7 @@ export async function writeIntro(items: NewsItem[], allowGateway = false): Promi
       if (r.ok) {
         const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
         const t = j.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (t) return { text: t, engine: "Gemini (sua chave)" };
+        if (t) return { text: t, engine: "Gemini (reserva)" };
         geminiIssue = " (Gemini sem resumo)";
       } else {
         const failure = googleFailure(r.status, await r.text(), key);
@@ -51,14 +60,6 @@ export async function writeIntro(items: NewsItem[], allowGateway = false): Promi
       geminiIssue = " (Gemini sem resposta)";
       console.error("Gemini key call error", e);
     }
-  }
-  try {
-    const { writeNvidiaText } = await import("./news-ai.server");
-    const text = await writeNvidiaText(PROMPT(items));
-    return { text, engine: "NVIDIA (reserva)" };
-  } catch (e) {
-    nvidiaIssue = " · NVIDIA sem resposta";
-    console.error("NVIDIA intro fallback error", e);
   }
   if (allowGateway) try {
     const res = await generateChatCompletion({

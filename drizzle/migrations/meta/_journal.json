@@ -71,6 +71,13 @@
       "when": 1797466334307,
       "tag": "0009_pause_rejected_news_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797552569804,
+      "tag": "0010_track_source_review_and_last_news",
+      "breakpoints": true
     }
   ]
 }

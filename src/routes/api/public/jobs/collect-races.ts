@@ -6,7 +6,7 @@ export const Route = createFileRoute("/api/public/jobs/collect-races")({
   server: { handlers: { POST: async ({ request }) => {
     const authFailure = await authenticateCronRequest(request);
     if (authFailure) return authFailure;
-    const input = z.object({ stage: z.enum(["rss", "pages", "gemini", "youtube", "tomada"]).default("rss"), slot: z.number().int().min(0).max(3).default(0) }).safeParse(await request.json().catch(() => ({})));
+    const input = z.object({ stage: z.enum(["rss", "pages", "states", "gemini", "youtube", "tomada"]).default("rss"), slot: z.number().int().min(0).max(6).default(0) }).safeParse(await request.json().catch(() => ({})));
     if (!input.success) return Response.json({ error: "Etapa inválida" }, { status: 400 });
     const { stage, slot } = input.data;
     const { runInBackground } = await import("@/lib/background.server");
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/public/jobs/collect-races")({
         throw e;
       }
     };
-    if (runInBackground(work)) return Response.json({ accepted: true, stage, slot }, { status: 202 });
+    if (await runInBackground(work)) return Response.json({ accepted: true, stage, slot }, { status: 202 });
     return Response.json(await work());
   } } },
 });

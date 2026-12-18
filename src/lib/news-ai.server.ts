@@ -98,27 +98,27 @@ async function callNvidia(rows: IdentifiedRow[], budgetMs: number): Promise<Asse
   return values;
 }
 
-/** Scores and rewrites new RSS/page rows after they are safely saved. Any AI outage keeps keyword-only rows. */
+/** NVIDIA is primary; Gemini is reserve. Any AI outage keeps keyword-only rows. */
 export async function refineNewsWithAi<T extends NewsAiRow>(rows: T[], budgetMs: number, geminiPause: string | null = null) {
   let gemini = "não consultado", nvidia = "não consultado";
   const candidates = rows.map((row, id) => ({ ...row, id })).filter(row => !isFiscalSource(row.source, row.url));
   if (!rows.length || !candidates.length || budgetMs < 1000) return { kept: rows, discarded: [] as T[], gemini, nvidia };
   const deadline = Date.now() + budgetMs;
   try {
-    if (geminiPause) throw new Error(`pausado: ${geminiPause}`);
-    const values = await callGemini(candidates, deadline - Date.now());
-    gemini = `relevância e resumos concluídos (${values.length} avaliados)`;
-    return { ...applyNewsAssessments(rows, values), gemini, nvidia };
-  } catch (error) {
-    gemini = error instanceof Error ? error.message : String(error);
-  }
-  try {
-    if (deadline - Date.now() < 1000) throw new Error("sem tempo nesta execução");
     const values = await callNvidia(candidates, deadline - Date.now());
     nvidia = `relevância e resumos concluídos (${values.length} avaliados)`;
     return { ...applyNewsAssessments(rows, values), gemini, nvidia };
   } catch (error) {
     nvidia = error instanceof Error ? error.message : String(error);
+  }
+  try {
+    if (geminiPause) throw new Error(`pausado: ${geminiPause}`);
+    if (deadline - Date.now() < 1000) throw new Error("sem tempo nesta execução");
+    const values = await callGemini(candidates, deadline - Date.now());
+    gemini = `relevância e resumos concluídos (${values.length} avaliados)`;
+    return { ...applyNewsAssessments(rows, values), gemini, nvidia };
+  } catch (error) {
+    gemini = error instanceof Error ? error.message : String(error);
     return { kept: rows, discarded: [] as T[], gemini, nvidia };
   }
 }
