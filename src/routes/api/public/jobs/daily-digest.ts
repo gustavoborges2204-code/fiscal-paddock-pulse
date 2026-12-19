@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/public/jobs/daily-digest")({
           }
         };
         // Even the due check runs after the reply, so a slow cold start cannot get the call cancelled.
-        if (await runInBackground(work)) return Response.json({ accepted: true }, { status: 202 });
+        if (await runInBackground(work, request)) return Response.json({ accepted: true }, { status: 202 });
         return Response.json(await work());
       },
     },

@@ -110,7 +110,8 @@ export async function countDailyFailures(now = new Date()): Promise<number> {
   const { count: lost, error: runsError } = await supabaseAdmin.from("job_runs").select("id", { count: "exact", head: true })
     .eq("job", "daily-digest").eq("status", "interrompido").gte("started_at", brtDayStartIso(now));
   if (runsError) throw runsError;
-  return (count ?? 0) + (lost ?? 0);
+  // An interrupted run usually also left its reserved attempt behind; count that interruption once.
+  return Math.max(count ?? 0, lost ?? 0);
 }
 
 /** Definitive or interrupted delivery remains visible until a later daily resend succeeds. */
@@ -137,10 +138,16 @@ export async function runDigest(kind: "test" | "daily" | "reenvio", now = new Da
     const prefs = await loadPrefs();
     if (kind === "daily") {
       if (prefs.last_sent_on === brtParts(now).date || !prefs.active) return { ...empty, status: "ignorado", detail: "Briefing já enviado ou alerta pausado" };
-      const { data: pending, error: pendingError } = await supabaseAdmin.from("email_sends").select("id")
-        .in("kind", ["daily", "reenvio"]).in("status", ["processando", "resultado_incerto"]).gte("created_at", brtDayStartIso(now)).limit(1);
+      const { data: pending, error: pendingError } = await supabaseAdmin.from("email_sends").select("id,status,detail,created_at")
+        .in("kind", ["daily", "reenvio"]).in("status", ["processando", "resultado_incerto"]).gte("created_at", brtDayStartIso(now));
       if (pendingError) throw pendingError;
-      if (pending?.length) return { ...empty, status: "resultado_incerto", detail: "Uma tentativa anterior pode ter sido enviada; confira o Gmail e use o reenvio manual." };
+      // An attempt cut while still preparing never reached Gmail: close it and retry instead of blocking the day.
+      const neverSent = (pending ?? []).filter(row => row.status === "processando" && (row.detail ?? "").includes("preparando briefing") && now.getTime() - new Date(row.created_at).getTime() > 10 * 60_000);
+      for (const row of neverSent) {
+        const { error: closeError } = await supabaseAdmin.from("email_sends").update({ status: "erro", detail: "Tentativa interrompida antes do envio; nada foi enviado." }).eq("id", row.id).eq("status", "processando");
+        if (closeError) throw closeError;
+      }
+      if ((pending?.length ?? 0) > neverSent.length) return { ...empty, status: "resultado_incerto", detail: "Uma tentativa anterior pode ter sido enviada; confira o Gmail e use o reenvio manual." };
       if (await countDailyFailures(now) >= MAX_DIGEST_ATTEMPTS) return { ...empty, status: "falha_definitiva", detail: "Limite de 3 tentativas automáticas atingido" };
     }
     const attempt = kind === "test" ? 1 : (await countDailyFailures(now)) + 1;
@@ -165,6 +172,9 @@ export async function runDigest(kind: "test" | "daily" | "reenvio", now = new Da
       const subject = `${kind === "test" ? "[Teste] " : ""}Radar & Paddock — briefing de ${fmtDay(now.toISOString(), { day: "numeric", month: "long" })}`;
       const failures: string[] = [];
       let delivered = 0, uncertain = false;
+      // From here on a cut may have reached Gmail, so the attempt no longer reads as "preparando".
+      const { error: phaseError } = await supabaseAdmin.from("email_sends").update({ item_count: itemCount, detail: `Tentativa ${attempt}: enviando pelo Gmail.` }).eq("id", reserved.id);
+      if (phaseError) throw phaseError;
       for (const delivery of deliveries) {
         try {
           await sendGmail([delivery.email], subject, delivery.html);

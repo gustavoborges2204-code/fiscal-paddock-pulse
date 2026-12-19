@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/public/jobs/collect-races")({
         throw e;
       }
     };
-    if (await runInBackground(work)) return Response.json({ accepted: true, stage, slot }, { status: 202 });
+    if (await runInBackground(work, request)) return Response.json({ accepted: true, stage, slot }, { status: 202 });
     return Response.json(await work());
   } } },
 });
