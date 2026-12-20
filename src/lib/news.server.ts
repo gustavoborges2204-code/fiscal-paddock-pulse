@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { CATEGORIES, NATIONAL, STATES, STATE_NAMES, stateRotation, brtParts, isFiscalNews, isFiscalSource } from "./radar";
-import { articleDetails, cleanSummary, feedEntries, officialUrl } from "./official-news";
+import { articleDetails, cleanSummary, feedEntries, listingLinks, officialUrl } from "./official-news";
 import { refineNewsWithAi } from "./news-ai.server";
-import { OFFICIAL_PAGES } from "./official-sources";
+import { OFFICIAL_PAGES, STATE_PAGE_LINKS } from "./official-sources";
 import { acquireJobLease, jobPause, pauseJob } from "./jobs.server";
 import { loadNewsSources } from "./news-sources.server";
-import { GEMINI_NEWS_MODEL, SOURCE_TIMEOUT_MS, chunks, googleFailure, pageGroup, sourceRefusalPause } from "./collection-rules";
+import { GEMINI_NEWS_MODEL, PAGE_GROUP_SIZE, SOURCE_TIMEOUT_MS, chunks, googleFailure, pageGroup, sourceRefusalPause } from "./collection-rules";
 
 type Group = { label: string; topics: string; states?: string[] };
 export function buildGroups(now: Date): Group[] {
@@ -79,7 +79,7 @@ async function readOfficial(url: string, signal = AbortSignal.timeout(SOURCE_TIM
     if (/pdf|image|audio|video|octet-stream|zip/i.test(kind)) { await r.body?.cancel(); throw new Error("Formato da fonte não suportado"); }
     const html = await r.text();
     if (/Request Rejected|Incapsula incident|bloqueia acessos provenientes/i.test(html)) throw new OfficialHttpError(403);
-    if (html.length > 2_000_000) throw new Error("Documento oficial muito grande");
+    if (html.length > 6_000_000) throw new Error("Documento oficial muito grande");
     return { html, url: current };
   }
   throw new Error("Redirecionamentos demais");
@@ -148,7 +148,8 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
       return result;
     }
     const sources = (await loadNewsSources(true)).filter(source => stage === "states" ? source.state !== NATIONAL : stage === "rss" ? source.kind === "RSS" && source.state === NATIONAL : source.kind === "Página" && source.state === NATIONAL);
-    const scheduled = stage === "pages" || stage === "states" ? pageGroup(sources, now, slot, stage === "states" ? 7 : 4) : sources;
+    // State sources run once a day: each midnight slot owns a fixed group, so every one is read daily.
+    const scheduled = stage === "states" ? sources.slice(slot * PAGE_GROUP_SIZE, (slot + 1) * PAGE_GROUP_SIZE) : stage === "pages" ? pageGroup(sources, now, slot, 4) : sources;
     result.review = scheduled.filter(source => source.needs_review).map(source => source.name);
     const available = scheduled.filter(source => !source.needs_review);
     const batch = available.filter(source => !source.paused_until || new Date(source.paused_until).getTime() <= now.getTime());
@@ -159,7 +160,7 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
       const rows: Row[] = [];
       try {
         const listing = await readOfficial(source.url, signal);
-        if (stage === "rss") {
+        if (source.kind === "RSS") {
           for (const e of feedEntries(listing.html).slice(0, 40)) {
             const candidate = { ...e, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] };
             if (seen.has(e.url) || e.summary.length < 40 || !isFiscalNews(candidate)) continue;
@@ -168,24 +169,17 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
           }
           await save(rows);
         } else {
-          const sourcePattern = OFFICIAL_PAGES.find(page => page.url === source.url)?.link;
-          const links = articleDetails(listing.html).links.flatMap(link => {
-            const target = new URL(link.href, listing.url);
-            target.hash = "";
-            const url = target.href;
-            const articleShape = sourcePattern ? sourcePattern.test(url) : /\/\d{4}(?:\/|$)|\/noticias?\/[^/]+|\/Noticia(?:s)?\/[^/]+|\/CPC\/|\/news-and-events\/news\//i.test(target.pathname);
-            if (url === listing.url || seen.has(url) || !officialUrl(url) || !articleShape) return [];
-            return [{ ...link, href: url }];
-          }).filter((link, index, all) => all.findIndex(other => other.href === link.href) === index)
-            .filter(link => isFiscalNews({ title: link.text, summary: "", source: source.name, category: source.category, tax: null, url: link.href })).slice(0, 3);
+          const sourcePattern = OFFICIAL_PAGES.find(page => page.url === source.url)?.link ?? STATE_PAGE_LINKS[new URL(source.url).hostname];
+          const links = listingLinks(listing.html, listing.url, sourcePattern).filter(link => !seen.has(link.href))
+            .filter(link => isFiscalNews({ title: link.text, summary: "", source: source.name, category: source.category, tax: null, url: link.href })).slice(0, 5);
           for (const link of links) {
             const url = link.href;
             if (seen.has(url) || url === listing.url || !officialUrl(url)) continue;
             const article = await readOfficial(url, signal);
             const e = articleDetails(article.html);
-            const candidate = { title: e.title, summary: e.summary, url: article.url, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] };
+            const candidate = { title: e.title.length < 15 && link.text.length >= 20 ? link.text : e.title, summary: e.summary, url: article.url, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] };
             if (e.summary.length < 40 || !isFiscalNews(candidate)) continue;
-            const row = toRow(candidate, e.published_at, now);
+            const row = toRow(candidate, e.published_at || link.date, now);
             // Persist each article too: a later article timeout cannot discard it.
             if (row) await save([row]);
           }

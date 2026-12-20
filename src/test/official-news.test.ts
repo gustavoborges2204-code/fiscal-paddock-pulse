@@ -38,3 +38,34 @@ describe("official news reading", () => {
     expect(officialUrl("https://cfc.org.br.evil.example/noticias")).toBe(false);
   });
 });
+
+describe("state page reading", () => {
+  it("reads Brazilian dates written in text", async () => {
+    const { textDate } = await import("@/lib/official-news");
+    expect(textDate("Publicação: 17/12/2026 - 11h08")).toBe("2026-12-17T11:08:00-03:00");
+    expect(textDate("Manaus, 4 de dezembro de 2026")).toBe("2026-12-04T00:00:00-03:00");
+    expect(textDate("sem data, art. 12 do Decreto 45/99")).toBe("");
+  });
+
+  it("keeps the direct link, the full link text and the date printed beside each listed news item", async () => {
+    const { listingLinks } = await import("@/lib/official-news");
+    const html = `<html><body><nav><a href="/local-e-horario-de-atendimento">Atendimento</a></nav>
+      <div class="noticia"><a href="/vrte-tera-novo-valor-em-2027"><img></a><h4><a href="/vrte-tera-novo-valor-em-2027">VRTE terá novo valor em 2027</a></h4> <span>17/12/2026 11h11</span></div></body></html>`;
+    const links = listingLinks(html, "https://sefaz.es.gov.br/Noticias", /sefaz\.es\.gov\.br\/[a-z0-9]+(?:-[a-z0-9]+){3,}\/?$/);
+    expect(links[0]).toEqual({ href: "https://sefaz.es.gov.br/vrte-tera-novo-valor-em-2027", text: "VRTE terá novo valor em 2027", date: "2026-12-17T11:11:00-03:00" });
+    expect(links.filter(link => link.href.endsWith("2027"))).toHaveLength(1);
+  });
+
+  it("uses the shared article title when the first heading is the site name", async () => {
+    const { articleDetails } = await import("@/lib/official-news");
+    const page = articleDetails(`<html><head><meta property="og:title" content="Decreto isenta de ICMS o biogás no Paraná"></head><body><h1>SECRETARIA DA FAZENDA</h1><main><p>Publicado em 17/12/2026</p></main></body></html>`);
+    expect(page.title).toBe("Decreto isenta de ICMS o biogás no Paraná");
+    expect(page.published_at).toBe("2026-12-17T00:00:00-03:00");
+  });
+
+  it("accepts feed dates in Brazilian format and upgrades links to https", async () => {
+    const { feedEntries } = await import("@/lib/official-news");
+    const [entry] = feedEntries(`<?xml version="1.0"?><rss><channel><item><title>ICMS: novo prazo</title><link>http://www.ba.gov.br/comunicacao/noticias/1</link><description>Texto</description><pubDate>Sáb, 19/12/2026 - 10:42</pubDate></item></channel></rss>`);
+    expect(entry).toMatchObject({ url: "https://www.ba.gov.br/comunicacao/noticias/1", published_at: "2026-12-19T10:42:00-03:00" });
+  });
+});

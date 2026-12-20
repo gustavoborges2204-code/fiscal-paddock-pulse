@@ -19,7 +19,7 @@ export const OFFICIAL_PAGES: OfficialPage[] = [
   { kind: "Página", url: "https://www.fazenda.pr.gov.br/Noticias", name: "SEFA/PR", state: "PR", category: "tributario", link: /\/Noticia\// },
   { kind: "Página", url: "https://receita.fazenda.rs.gov.br/noticias", name: "Receita Estadual/RS", state: "RS", category: "tributario", link: /\/noticias\/.+/ },
   { kind: "Página", url: "https://www.sef.sc.gov.br/noticias", name: "SEF/SC", state: "SC", category: "tributario", link: /\/noticias\/.+/ },
-  { kind: "Página", url: "https://sefaz.es.gov.br/Noticias", name: "SEFAZ/ES", state: "ES", category: "tributario", link: /\/Noticia\/|\/noticias\/.+/ },
+  { kind: "Página", url: "https://sefaz.es.gov.br/Noticias", name: "SEFAZ/ES", state: "ES", category: "tributario", link: /\/Noticia\/|sefaz\.es\.gov\.br\/[a-z0-9]+(?:-[a-z0-9]+){3,}\/?$/ },
   { kind: "Página", url: "https://www.economia.df.gov.br/noticias", name: "Secretaria de Economia/DF", state: "DF", category: "tributario", link: /\/w\// },
   { kind: "Página", url: "https://www.sefaz.ms.gov.br/noticias-nfcon/", name: "SEFAZ/MS", state: "MS", category: "tributario", link: /\/noticias[^/]*\/.+/ },
   { kind: "Página", url: "https://www.sefaz.pe.gov.br/Noticias", name: "SEFAZ/PE", state: "PE", category: "tributario", link: /\/Noticias(-Destaque)?\/Paginas\// },
@@ -30,6 +30,13 @@ export const OFFICIAL_PAGES: OfficialPage[] = [
   { kind: "Página", url: "https://www.cpc.org.br/CPC", name: "Comitê de Pronunciamentos Contábeis", state: "BR", category: "contabil", link: /\/CPC\/Site\/Comunicacao\/Comunicado|\/CPC\/Audiencias-e-Consultas\// },
   { kind: "Página", url: "https://www.ifrs.org/news-and-events/news/", name: "IFRS Foundation", state: "BR", category: "contabil", link: /\/news-and-events\/news\/\d{4}\// },
 ];
+
+/** Article link shapes for state pages kept only in the database (matched by host). */
+export const STATE_PAGE_LINKS: Record<string, RegExp> = {
+  "www5.sefaz.mt.gov.br": /\/w\/[^/]+/,
+  "www.sefaz.am.gov.br": /\/noticias\/\d+/,
+  "sefaz.pb.gov.br": /\/announcements\/\d+-/,
+};
 
 export const OFFICIAL_SOURCE_SUMMARY = [...OFFICIAL_FEEDS, ...OFFICIAL_PAGES].map(({ kind, name, url, state }) => ({ kind, name, url, state }));
 

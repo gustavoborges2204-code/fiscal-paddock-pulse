@@ -66,7 +66,8 @@ export function feedEntries(xml: string) {
     const r = rssItem.safeParse(raw);
     if (!r.success) return [];
     const item = r.data;
-    return [{ title: plainText(item.title), url: item.link, summary: plainText(item.description ?? ""), published_at: item["dc:date"] ?? item.pubDate ?? "" }];
+    const stamp = item["dc:date"] ?? item.pubDate ?? "";
+    return [{ title: plainText(item.title), url: item.link.trim().replace(/^http:/, "https:"), summary: plainText(item.description ?? ""), published_at: isNaN(new Date(stamp).getTime()) ? textDate(stamp) : stamp }];
   });
 }
 
@@ -81,10 +82,27 @@ function jsonDate(value: unknown): string | null {
   return null;
 }
 
+const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const two = (value: string | undefined, fallback = "00") => (value ?? fallback).padStart(2, "0");
+/** Reads the first Brazilian date written in page text ("17/12/2026 14h30" or "17 de dezembro de 2026"). */
+export function textDate(text: string): string {
+  const time = String.raw`(?:\s*(?:às|as|-|–|,)?\s*([01]?\d|2[0-3])[:h]([0-5]\d))?`;
+  const numeric = text.match(new RegExp(String.raw`\b(\d{1,2})[/.](\d{1,2})[/.](20\d{2})\b` + time, "i"));
+  const written = text.match(new RegExp(String.raw`\b(\d{1,2})º?\s+de\s+(${MONTHS.join("|")}|marco)\s+de\s+(20\d{2})` + time, "i"));
+  const useNumeric = numeric && (!written || (numeric.index ?? 0) < (written.index ?? 0));
+  if (useNumeric && numeric) {
+    if (Number(numeric[2]) < 1 || Number(numeric[2]) > 12 || Number(numeric[1]) < 1 || Number(numeric[1]) > 31) return "";
+    return `${numeric[3]}-${two(numeric[2])}-${two(numeric[1])}T${two(numeric[4])}:${two(numeric[5])}:00-03:00`;
+  }
+  if (!written) return "";
+  const month = Math.max(0, MONTHS.indexOf((written[2] ?? "").toLowerCase().replace("marco", "março"))) + 1;
+  return `${written[3]}-${two(String(month))}-${two(written[1])}T${two(written[4])}:${two(written[5])}:00-03:00`;
+}
+
 /** Publication date comes from the article, never the generated answer or a modification timestamp. */
 export function articleDetails(html: string) {
   const { document } = parseHTML(html);
-  let published_at = document.querySelector('meta[property="article:published_time"],meta[name="date"],meta[name="DC.date.issued"]')?.getAttribute("content") ??
+  let published_at = document.querySelector('meta[property="article:published_time"],meta[name="date"],meta[name="DC.date.issued"],meta[name="dcterms.created"],meta[itemprop="datePublished"]')?.getAttribute("content") ??
     document.querySelector('time[datetime]')?.getAttribute("datetime") ?? "";
   if (!published_at) for (const node of document.querySelectorAll('script[type="application/ld+json"]')) {
     try { published_at = jsonDate(JSON.parse(node.textContent ?? "null")) ?? ""; } catch { /* malformed metadata is not a date */ }
@@ -102,11 +120,44 @@ export function articleDetails(html: string) {
       if (!isNaN(date.getTime())) published_at = date.toISOString();
     }
   }
-  const title = plainText(document.querySelector("h1,.headline h3")?.textContent ?? document.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? "");
+  if (!published_at) published_at = textDate(document.querySelector("article,main,#content,.conteudo")?.textContent ?? "") || textDate(text);
+  const heading = plainText(document.querySelector("h1,.headline h3")?.textContent ?? "");
+  const shared = plainText(document.querySelector('meta[property="og:title"]')?.getAttribute("content") ?? "").replace(/\s+\|\s+[^|]{1,50}$/, "");
+  // Some portals put the site name (or a section label) in the first heading; the shared title is the article's.
+  const title = shared.length >= 15 && (heading.length < 15 || (heading !== shared && heading.includes(shared)) || /^(?:secretaria|sefaz|governo|not[ií]cias)\b/i.test(heading)) ? shared : heading || shared;
   let summary = document.querySelector('meta[name="description"],meta[property="og:description"]')?.getAttribute("content") ?? "";
-  if (/site oficial|portal oficial/i.test(summary)) summary = "";
+  if (/site oficial|portal oficial|comunicados importantes/i.test(summary)) summary = "";
   if (summary.trim().length < 40) summary = document.querySelector("#conteudo i p")?.textContent ?? "";
-  if (summary.trim().length < 40) summary = Array.from(document.querySelectorAll("article p,#parent-fieldname-text p,.texto-dou p,.conteudo p,main p")).map((p) => p.textContent ?? "").find((p) => p.trim().length > 80) ?? "";
+  if (summary.trim().length < 40) summary = Array.from(document.querySelectorAll("article p,#parent-fieldname-text p,.texto-dou p,.conteudo p,main p,.com-content-article__body p,.noticia-texto p")).map((p) => p.textContent ?? "").find((p) => p.trim().length > 80) ?? "";
   const links = Array.from(document.querySelectorAll("a[href]")).map((a) => ({ href: a.getAttribute("href") ?? "", text: (a.textContent ?? "").trim() }));
   return { title, summary: plainText(summary), published_at, links };
+}
+
+const GENERIC_ARTICLE = /\/\d{4}(?:\/|$)|\/noticias?\/[^/]+|\/Noticia(?:s)?\/[^/]+|\/CPC\/|\/news-and-events\/news\/|\/announcements\/\d+-|\/w\/[^/]+/i;
+/** Article links of a listing page: direct URL, longest link text and the date printed beside it. Dated links come first. Very large pages skip the DOM. */
+export function listingLinks(html: string, listingUrl: string, pattern?: RegExp): { href: string; text: string; date: string }[] {
+  let raw: { href: string; text: string; date: string }[];
+  if (html.length > 1_000_000) raw = Array.from(html.matchAll(/<a\b[^>]*?href="([^"]+)"[^>]*>([\s\S]{0,600}?)<\/a>/gi), m => ({ href: (m[1] ?? "").replace(/&amp;/g, "&"), text: (m[2] ?? "").replace(/<[^>]+>/g, " "), date: "" }));
+  else raw = Array.from(parseHTML(html).document.querySelectorAll("a[href]"), anchor => {
+    let date = "";
+    let block: Element | null = anchor.parentElement;
+    for (let depth = 0; depth < 5 && block && !date; depth++, block = block.parentElement) {
+      const around = block.textContent ?? "";
+      if (around.length > 1500 || /^(?:BODY|HTML)$/i.test(block.tagName)) break;
+      date = textDate(around);
+    }
+    return { href: anchor.getAttribute("href") ?? "", text: anchor.textContent ?? "", date };
+  });
+  const found = new Map<string, { text: string; date: string }>();
+  for (const link of raw) {
+    let target: URL;
+    try { target = new URL(link.href, listingUrl); } catch { continue; }
+    target.hash = "";
+    const url = target.href;
+    if (url === listingUrl || !officialUrl(url) || !(pattern ? pattern.test(url) : GENERIC_ARTICLE.test(target.pathname))) continue;
+    const text = link.text.replace(/\s+/g, " ").trim();
+    const known = found.get(url);
+    found.set(url, { text: known && known.text.length >= text.length ? known.text : text, date: known?.date || link.date });
+  }
+  return Array.from(found, ([href, value]) => ({ href, ...value })).sort((a, b) => Number(!!b.date) - Number(!!a.date));
 }
