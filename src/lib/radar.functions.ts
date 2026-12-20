@@ -139,7 +139,8 @@ export const saveNewsSource = createServerFn({ method: "POST" }).middleware([req
   .inputValidator(input => newsSourceSchema.parse(input)).handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { id, ...fields } = data;
-    const reset = { consecutive_pauses: 0, needs_review: false, paused_until: null, pause_reason: null };
+    // A source that stays off keeps the reason shown on Saúde; turning it on clears it.
+    const reset = { consecutive_pauses: 0, needs_review: false, paused_until: null, ...(fields.active ? { pause_reason: null } : {}) };
     const { error } = id ? await supabaseAdmin.from("news_sources").update({ ...fields, ...reset }).eq("id", id) : await supabaseAdmin.from("news_sources").insert({ ...fields, ...reset });
     if (error) throw error;
     return { ok: true };
