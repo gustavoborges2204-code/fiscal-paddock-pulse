@@ -6,7 +6,7 @@ export const officialUrl = (raw: string): boolean => {
   try {
     const u = new URL(raw);
     return u.protocol === "https:" && !u.username && !u.password && (!u.port || u.port === "443") &&
-      /(^|\.)(gov\.br|leg\.br|ebc\.com\.br|cfc\.org\.br|cpc\.org\.br|ifrs\.org|tributosemacucar\.com\.br)$/.test(u.hostname) && u.pathname.length > 1;
+      /(^|\.)(gov\.br|leg\.br|ebc\.com\.br|cfc\.org\.br|cpc\.org\.br|ifrs\.org|tributosemacucar\.com\.br|agenciapara\.com\.br)$/.test(u.hostname) && u.pathname.length > 1;
   } catch { return false; }
 };
 
@@ -160,4 +160,38 @@ export function listingLinks(html: string, listingUrl: string, pattern?: RegExp)
     found.set(url, { text: known && known.text.length >= text.length ? known.text : text, date: known?.date || link.date });
   }
   return Array.from(found, ([href, value]) => ({ href, ...value })).sort((a, b) => Number(!!b.date) - Number(!!a.date));
+}
+
+/** A Google News search feed limited to one official domain ("site:dominio [termo]"): returns that domain, else null. */
+export function googleNewsDomain(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || u.hostname !== "news.google.com" || u.pathname !== "/rss/search") return null;
+    const domain = (u.searchParams.get("q") ?? "").match(/^site:([a-z0-9.-]+)(?:\s|$)/i)?.[1]?.toLowerCase();
+    return domain && officialUrl(`https://${domain}/x`) ? domain : null;
+  } catch { return null; }
+}
+/** A Google News article link kept as it is when its original address cannot be resolved. */
+export const googleNewsArticle = (raw: string): boolean => {
+  try { const u = new URL(raw); return u.protocol === "https:" && u.hostname === "news.google.com" && u.pathname.startsWith("/rss/articles/"); } catch { return false; }
+};
+/** True when the address belongs to the official domain (or one of its subdomains). */
+export function onDomain(raw: string, domain: string): boolean {
+  try { const host = new URL(raw).hostname.toLowerCase(); return host === domain || host.endsWith(`.${domain}`) || `www.${host}` === domain; } catch { return false; }
+}
+const googleItem = z.object({ title: z.coerce.string(), link: z.string(), pubDate: z.string().optional(), source: z.object({ "#text": z.coerce.string().optional(), "@url": z.string().optional() }).optional() });
+/** Items of a Google News feed: title without the publisher suffix, Google link, date and the publisher's site. */
+export function googleNewsEntries(xml: string) {
+  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@", processEntities: true, parseTagValue: false });
+  const parsed = z.object({ rss: z.object({ channel: z.object({ item: z.unknown().optional() }) }) }).safeParse(parser.parse(xml));
+  if (!parsed.success) return [];
+  const items = parsed.data.rss.channel.item ?? [];
+  return (Array.isArray(items) ? items : [items]).flatMap((raw: unknown) => {
+    const r = googleItem.safeParse(raw);
+    if (!r.success) return [];
+    const publisher = r.data.source?.["#text"]?.trim() ?? "";
+    let title = plainText(r.data.title);
+    if (publisher && title.endsWith(` - ${publisher}`)) title = title.slice(0, -publisher.length - 3).trim();
+    return [{ title, link: r.data.link.trim(), published_at: r.data.pubDate ?? "", publisherUrl: r.data.source?.["@url"] ?? "" }];
+  });
 }

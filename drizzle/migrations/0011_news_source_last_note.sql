@@ -1,0 +1,1 @@
+ALTER TABLE public.news_sources ADD COLUMN IF NOT EXISTS last_note text;

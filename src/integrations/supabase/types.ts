@@ -155,6 +155,7 @@ export type Database = {
           created_at: string
           id: string
           kind: string
+          last_note: string | null
           last_saved_at: string | null
           name: string
           needs_review: boolean
@@ -171,6 +172,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind: string
+          last_note?: string | null
           last_saved_at?: string | null
           name: string
           needs_review?: boolean
@@ -186,6 +188,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: string
+          last_note?: string | null
           last_saved_at?: string | null
           name?: string
           needs_review?: boolean

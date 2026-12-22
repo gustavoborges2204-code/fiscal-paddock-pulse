@@ -35,3 +35,4 @@
 - [x] 20/12 — Leitura estadual corrigida (título, link direto e data) para ES, MG, PR, MT, AM, PB; feeds oficiais para MS, SP, BA, AC, PI; RJ, RS, PE, DF, SC, AL, AP, CE, MA, PA, RN, RO, RR, SE e TO desativadas com motivo na Saúde.
 - [ ] Validar entrega diária de ponta a ponta (19/12 enviado às 07:01; manter aberto até nova execução real comprovar).
 - [ ] Conferir na Saúde a primeira coleta estadual da meia-noite (rotinas collect-news-states-0 a 3).
+- [ ] 22/12 — Fontes por Google Notícias (domínio oficial) para os 15 estados sem fonte e complementares para os demais: leitura preparada no código; falta ligar à coleta da meia-noite, cadastrar as fontes, mostrar o tipo na Saúde, testar no servidor publicado e publicar.

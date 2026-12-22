@@ -43,6 +43,8 @@ export function isFiscalSource(source: string, url?: string | null): boolean {
 }
 
 const FISCAL_TERMS = /tribut|fiscal|imposto|\bicms\b|\bibs\b|\bcbs\b|imposto seletivo|\bpis\b|cofins|\bipi\b|\birpj\b|\birpf\b|\bcsll\b|\biss\b|simples nacional|convenio|protocolo|ajuste sinief|\bsped\b|\bnf-?e\b|\bct-?e\b|reforma tributaria|confaz|receita federal|esocial|\bfgts\b|contabil|\bcpc\b|\bcfc\b|\bifrs\b|trabalhista|previdenci/;
+/** Keyword check alone, for sources that publish everything from an official site (no automatic pass). */
+export const hasFiscalTerms = (text: string): boolean => FISCAL_TERMS.test(normalized(text));
 /** Only tax, fiscal, accounting and labour content reaches public pages and the briefing. */
 export function isFiscalNews(n: Pick<NewsItem, "title" | "summary" | "source" | "category" | "tax" | "url">): boolean {
   if (isFiscalSource(n.source, n.url)) return true;
