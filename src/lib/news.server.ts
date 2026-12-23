@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { CATEGORIES, NATIONAL, STATES, STATE_NAMES, stateRotation, brtParts, isFiscalNews, isFiscalSource } from "./radar";
-import { articleDetails, cleanSummary, feedEntries, listingLinks, officialUrl } from "./official-news";
+import { CATEGORIES, NATIONAL, STATES, STATE_NAMES, stateRotation, brtParts, hasFiscalTerms, isFiscalNews, isFiscalSource } from "./radar";
+import { articleDetails, cleanSummary, feedEntries, googleNewsArticle, googleNewsDomain, googleNewsEntries, googleNewsNoise, listingLinks, officialUrl, onDomain } from "./official-news";
+import { readGoogleFeed, resolveGoogleNewsUrl } from "./google-news.server";
 import { refineNewsWithAi } from "./news-ai.server";
 import { OFFICIAL_PAGES, STATE_PAGE_LINKS } from "./official-sources";
 import { acquireJobLease, jobPause, pauseJob } from "./jobs.server";
 import { loadNewsSources } from "./news-sources.server";
-import { GEMINI_NEWS_MODEL, PAGE_GROUP_SIZE, SOURCE_TIMEOUT_MS, chunks, googleFailure, pageGroup, sourceRefusalPause } from "./collection-rules";
+import { GEMINI_NEWS_MODEL, GOOGLE_ITEMS_PER_SOURCE, PAGE_GROUP_SIZE, SOURCE_TIMEOUT_MS, chunks, googleFailure, pageGroup, sourceRefusalPause } from "./collection-rules";
 
 type Group = { label: string; topics: string; states?: string[] };
 export function buildGroups(now: Date): Group[] {
@@ -87,7 +88,7 @@ async function readOfficial(url: string, signal = AbortSignal.timeout(SOURCE_TIM
 
 function toRow(e: ExtractInput, published: string, now: Date): Row | null {
   const date = new Date(published);
-  if (!published || !officialUrl(e.url) || isNaN(date.getTime()) || date > now || now.getTime() - date.getTime() > 14 * 864e5) return null;
+  if (!published || !(officialUrl(e.url) || googleNewsArticle(e.url)) || isNaN(date.getTime()) || date > now || now.getTime() - date.getTime() > 14 * 864e5) return null;
   const { relevance: _relevance, ...fields } = e;
   return { ...fields, title: e.title.slice(0, 240), summary: cleanSummary(e.summary), bullets: e.bullets.slice(0, 3).map((b) => b.slice(0, 240)), source: e.source.slice(0, 80),
     state: ([NATIONAL, ...STATES] as readonly string[]).includes(e.state) ? e.state : NATIONAL,
@@ -103,16 +104,18 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
   if (!release) return { ...result, errors: ["Coleta já em andamento"] };
   try {
     const deadline = Date.now() + budgetMs;
-    const { data: known, error } = await supabaseAdmin.from("news_items").select("url").gte("published_at", new Date(now.getTime() - 14 * 864e5).toISOString()).limit(2000);
+    const { data: known, error } = await supabaseAdmin.from("news_items").select("url,title").gte("published_at", new Date(now.getTime() - 14 * 864e5).toISOString()).limit(2000);
     if (error) throw error;
     const seen = new Set((known ?? []).flatMap(k => k.url ? [k.url] : []));
+    const titleKey = (title: string) => title.toLowerCase().replace(/\s+/g, " ").trim();
+    const seenTitles = new Set((known ?? []).flatMap(k => k.title ? [titleKey(k.title)] : []));
     const collected: Row[] = [];
     const save = async (rows: Row[]) => {
       if (!rows.length) return;
       const { error } = await supabaseAdmin.from("news_items").upsert(rows, { onConflict: "url" });
       if (error) throw error;
       collected.push(...rows);
-      rows.forEach(r => seen.add(r.url)); result.saved += rows.length;
+      rows.forEach(r => { seen.add(r.url); seenTitles.add(titleKey(r.title)); }); result.saved += rows.length;
       for (const source of new Set(rows.map(row => row.source))) {
         const { error: sourceError } = await supabaseAdmin.from("news_sources").update({ last_saved_at: now.toISOString() }).eq("name", source);
         if (sourceError) throw sourceError;
@@ -159,6 +162,31 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
       const signal = AbortSignal.timeout(SOURCE_TIMEOUT_MS);
       const rows: Row[] = [];
       try {
+        const domain = googleNewsDomain(source.url);
+        if (domain) {
+          // Google News limited to one official domain: keyword filter, original address when Google reveals it, never another site.
+          const feed = await readGoogleFeed(source.url, signal);
+          if (!feed.xml) throw feed.status >= 400 ? new OfficialHttpError(feed.status) : new Error("Google Notícias não devolveu o feed");
+          let kept = 0, unresolved = 0;
+          for (const item of googleNewsEntries(feed.xml)) {
+            if (kept >= GOOGLE_ITEMS_PER_SOURCE) break;
+            const key = titleKey(item.title);
+            if (!onDomain(item.publisherUrl, domain) || seenTitles.has(key) || seen.has(item.link) || !hasFiscalTerms(item.title) || googleNewsNoise(item.title)) continue;
+            const original = (await resolveGoogleNewsUrl(item.link, signal))?.replace(/^http:/, "https:") ?? null;
+            if (original && !(officialUrl(original) && onDomain(original, domain) && !googleNewsNoise(item.title, original))) continue;
+            const url = original ?? item.link;
+            if (seen.has(url)) continue;
+            const row = toRow({ title: item.title, summary: `Notícia publicada em ${domain}. Abra o link para ler o texto oficial completo.`, url, source: source.name, state: source.state, category: source.category, tax: null, bullets: [] }, item.published_at, now);
+            if (!row) continue;
+            await save([row]); seenTitles.add(key); kept++;
+            if (!original) unresolved++;
+          }
+          const note = unresolved ? `${unresolved} link(s) mantido(s) no Google Notícias: endereço original não revelado` : null;
+          if (note !== (source.last_note ?? null)) {
+            const { error: noteError } = await supabaseAdmin.from("news_sources").update({ last_note: note }).eq("id", source.id);
+            if (noteError) throw noteError;
+          }
+        } else {
         const listing = await readOfficial(source.url, signal);
         if (source.kind === "RSS") {
           for (const e of feedEntries(listing.html).slice(0, 40)) {
@@ -183,6 +211,7 @@ export async function collectNews(now = new Date(), budgetMs = 22_000, manual = 
             // Persist each article too: a later article timeout cannot discard it.
             if (row) await save([row]);
           }
+        }
         }
         result.read++; result.sources.push(source.name);
         if (source.consecutive_pauses || source.paused_until || source.pause_reason) {

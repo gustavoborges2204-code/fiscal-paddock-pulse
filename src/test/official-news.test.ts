@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plainText, cleanSummary, feedEntries, articleDetails, officialUrl } from "@/lib/official-news";
+import { plainText, cleanSummary, feedEntries, articleDetails, officialUrl, googleNewsNoise, googleNewsDomain } from "@/lib/official-news";
 describe("official news reading", () => {
   it("keeps the official abstract, not its double-encoded markup", () => {
     expect(plainText('&amp;lt;p&amp;gt;ICMS: nova regra.&amp;lt;/p&amp;gt;')).toBe("ICMS: nova regra.");
@@ -67,5 +67,20 @@ describe("state page reading", () => {
     const { feedEntries } = await import("@/lib/official-news");
     const [entry] = feedEntries(`<?xml version="1.0"?><rss><channel><item><title>ICMS: novo prazo</title><link>http://www.ba.gov.br/comunicacao/noticias/1</link><description>Texto</description><pubDate>Sáb, 19/12/2026 - 10:42</pubDate></item></channel></rss>`);
     expect(entry).toMatchObject({ url: "https://www.ba.gov.br/comunicacao/noticias/1", published_at: "2026-12-19T10:42:00-03:00" });
+  });
+});
+
+describe("Google News by official domain", () => {
+  it("accepts only searches limited to an official domain", () => {
+    expect(googleNewsDomain("https://news.google.com/rss/search?q=site:fazenda.rj.gov.br+when:7d&hl=pt-BR&gl=BR&ceid=BR:pt-419")).toBe("fazenda.rj.gov.br");
+    expect(googleNewsDomain("https://news.google.com/rss/search?q=site:to.gov.br+sefaz+when:7d")).toBe("to.gov.br");
+    expect(googleNewsDomain("https://news.google.com/rss/search?q=site:jornal.example.com+ICMS")).toBeNull();
+    expect(googleNewsDomain("https://news.google.com/rss/search?q=ICMS")).toBeNull();
+  });
+  it("drops service screens and keeps real news", () => {
+    expect(googleNewsNoise("Consulta Nota Fiscal", "https://nfe.sefaz.ce.gov.br/pages/consultaNota.jsf")).toBe(true);
+    expect(googleNewsNoise("Login no Solicitação Tributária")).toBe(true);
+    expect(googleNewsNoise("Validação de Certidão de Inexistência de Inscrição", "https://online.sefaz.am.gov.br/Certidoes/VlCertidao.asp")).toBe(true);
+    expect(googleNewsNoise("Governo de Rondônia prorroga prazo de adesão ao Refaz ICMS", "https://www.sefin.ro.gov.br/conteudo.jsp?idConteudo=4965")).toBe(false);
   });
 });

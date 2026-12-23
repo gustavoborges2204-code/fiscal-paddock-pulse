@@ -149,9 +149,10 @@ function HealthPage() {
           </div>
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-5">
             {data.sources.map((source) => <li key={`${source.kind}-${source.url}`} className="border border-line rounded-[10px] p-3 min-w-0">
-              <div className="flex items-center gap-2"><Badge tone={source.kind === "RSS" ? "sage" : "bronze"}>{source.kind}</Badge><span className="text-[11px] text-muted-foreground">{STATE_NAMES[source.state] ?? source.state}</span></div>
+              <div className="flex items-center gap-2"><Badge tone={source.kind === "RSS" ? "sage" : "bronze"}>{source.kind}</Badge><span className="text-[11px] text-muted-foreground">{STATE_NAMES[source.state] ?? source.state} · {source.via}</span></div>
               <a href={source.url} target="_blank" rel="noreferrer" className="mt-2 flex items-start gap-1.5 text-[13px] font-medium hover:text-bronze"><span className="min-w-0 break-words">{source.name}</span><ExternalLink size={13} className="shrink-0 mt-0.5" /></a>
               {source.needs_review ? <p className="text-[12px] text-bronze mt-2">precisa de revisão · {source.pause_reason ?? "edite a fonte para tentar novamente"}</p> : !source.active ? <p className="text-[12px] text-muted-foreground mt-2">desativada · {source.pause_reason ?? "não ativada"}</p> : source.paused_until ? <p className="text-[12px] text-bronze mt-2">pausada até {fmtTime(source.paused_until)}</p> : null}
+              {source.last_note ? <p className="text-[11px] text-muted-foreground mt-2">{source.last_note}</p> : null}
               <p className="text-[11px] text-muted-foreground mt-2">Última notícia salva: {source.last_saved_at ? `${fmtDay(source.last_saved_at)} ${fmtTime(source.last_saved_at)}` : "nunca"}</p>
             </li>)}
           </ul>

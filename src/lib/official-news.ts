@@ -195,3 +195,9 @@ export function googleNewsEntries(xml: string) {
     return [{ title, link: r.data.link.trim(), published_at: r.data.pubDate ?? "", publisherUrl: r.data.source?.["@url"] ?? "" }];
   });
 }
+/** Service screens (login, invoice lookup, validators) that Google indexes beside the news of an official site. */
+export function googleNewsNoise(title: string, url?: string | null): boolean {
+  if (title.trim().split(/\s+/).length < 4 || /\blogin\b|^consultas?\b|^valida[cç][aã]o\b|documento auxiliar|\bdanfe\b|organograma|^nota fiscal (?:de consumidor|eletr[oô]nica)\b/i.test(title.trim())) return true;
+  if (!url) return false;
+  try { const u = new URL(url); return /^(?:nfce|nfe|sat|online)\./i.test(u.hostname) || /\.aspx?$/i.test(u.pathname); } catch { return true; }
+}

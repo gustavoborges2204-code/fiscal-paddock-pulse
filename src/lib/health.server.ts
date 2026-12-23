@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { loadNewsSources } from "./news-sources.server";
 import { sweepStaleRuns } from "./jobs.server";
+import { googleNewsDomain } from "./official-news";
 
 /** One read model for collection, delivery, source and failure monitoring. No recipient addresses are exposed. */
 export async function loadSystemHealth() {
@@ -22,6 +23,6 @@ export async function loadSystemHealth() {
     sends: sends.data ?? [],
     pauses: pauses.data ?? [],
     latestNews: latestNews.data,
-    sources: (await loadNewsSources()).map(s => ({ ...s, kind: s.kind === "RSS" ? "RSS" : "Página", paused_until: s.paused_until && new Date(s.paused_until).getTime() > Date.now() ? s.paused_until : null })),
+    sources: (await loadNewsSources()).sort((a, b) => Number(a.state !== "BR") - Number(b.state !== "BR") || a.state.localeCompare(b.state) || Number(b.active) - Number(a.active)).map(s => ({ ...s, via: googleNewsDomain(s.url) ? "Google Notícias por domínio" : "site direto", kind: s.kind === "RSS" ? "RSS" : "Página", paused_until: s.paused_until && new Date(s.paused_until).getTime() > Date.now() ? s.paused_until : null })),
   };
 }

@@ -1,6 +1,8 @@
 export const SOURCE_TIMEOUT_MS = 15_000;
 export const STALE_RUN_MS = 10 * 60_000;
 export const PAGE_GROUP_SIZE = 4;
+/** New items kept per Google News source in one run (each costs two extra requests). */
+export const GOOGLE_ITEMS_PER_SOURCE = 3;
 export const GEMINI_NEWS_MODEL = 'gemini-3.8-flash';
 export const SOURCE_PAUSE_HOURS = 6;
 const SOURCE_REFUSAL_STATUSES = new Set([401, 403, 429, 526]);
