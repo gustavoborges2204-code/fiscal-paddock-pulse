@@ -35,4 +35,6 @@
 - [x] 20/12 — Leitura estadual corrigida (título, link direto e data) para ES, MG, PR, MT, AM, PB; feeds oficiais para MS, SP, BA, AC, PI; RJ, RS, PE, DF, SC, AL, AP, CE, MA, PA, RN, RO, RR, SE e TO desativadas com motivo na Saúde.
 - [ ] Validar entrega diária de ponta a ponta (19/12 enviado às 07:01; manter aberto até nova execução real comprovar).
 - [ ] Conferir na Saúde a primeira coleta estadual da meia-noite (rotinas collect-news-states-0 a 3).
-- [ ] 22/12 — Fontes por Google Notícias (domínio oficial) para os 15 estados sem fonte e complementares para os demais: leitura preparada no código; falta ligar à coleta da meia-noite, cadastrar as fontes, mostrar o tipo na Saúde, testar no servidor publicado e publicar.
+- [x] 22/12 — Ligar Google Notícias por domínio oficial à coleta estadual, cadastrar 30 fontes, aplicar filtro fiscal/deduplicação e mostrar estado, tipo, última notícia e links não resolvidos na Saúde (89 testes; Saúde verificada).
+- [x] 22/12 — Testar no publicado: 11 etapas concluídas, 23 notícias salvas, nenhuma interrupção. Desativadas cinco fontes recusadas pelo Google (429), com motivo na Saúde. Restauradas as 11 rotinas para 00:00–00:10 de Brasília, até quatro fontes por etapa.
+- [ ] Fontes estaduais — DF e PA sem fonte aprovada no servidor publicado (Google 429); buscar alternativa e testar antes de ativar. TO respondeu, mas sem notícia fiscal salva neste teste. Confirmar a próxima coleta à meia-noite com a lista atual.
